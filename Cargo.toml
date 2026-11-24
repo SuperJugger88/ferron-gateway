@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ferron-gateway-api",
+    "crates/ferron-gateway-dataplane",
+    "crates/ferron-gateway-migrate",
+    "crates/ferron-gateway-controllers",
+    "crates/ferron-gateway-operator",
+]
+default-members = ["crates/ferron-gateway-operator"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+ferron-gateway-api = { path = "crates/ferron-gateway-api" }
+ferron-gateway-dataplane = { path = "crates/ferron-gateway-dataplane" }
+ferron-gateway-migrate = { path = "crates/ferron-gateway-migrate" }
+ferron-gateway-controllers = { path = "crates/ferron-gateway-controllers" }
+
+anyhow = "1.0"
+futures = "0.3"
+gateway-api = "0.23"
+indexmap = { version = "2", features = ["serde"] }
+k8s-openapi = { version = "0.29", features = ["latest", "schemars"] }
+kube = { version = "5", default-features = true, features = ["runtime", "derive"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+uuid = { version = "1", features = ["v4", "serde"] }

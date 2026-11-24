@@ -1,0 +1,822 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ferrongatewayconfigs.ferron.dev
+spec:
+  group: ferron.dev
+  names:
+    kind: FerronGatewayConfig
+    plural: ferrongatewayconfigs
+    shortNames:
+    - fgc
+    singular: ferrongatewayconfig
+  scope: Cluster
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for FerronGatewayConfigSpec via `CustomResource`
+        properties:
+          spec:
+            description: |-
+              FerronGatewayConfig parameterizes the Ferron 3 dataplane Deployment/DaemonSet
+              attached to a GatewayClass (`parametersRef`).
+            properties:
+              claims:
+                default:
+                  controllerName: ferron.dev/gateway-controller
+                  gatewayApi: true
+                  ingress: true
+                description: Which stock APIs this controller claims.
+                properties:
+                  controllerName:
+                    default: ferron.dev/gateway-controller
+                    description: Ingress class name / GatewayClass name this instance owns.
+                    type: string
+                  gatewayApi:
+                    default: true
+                    description: Reconcile Gateway API Gateways/HTTPRoutes/GRPCRoutes.
+                    type: boolean
+                  ingress:
+                    default: true
+                    description: Reconcile networking.k8s.io/v1 Ingress.
+                    type: boolean
+                type: object
+              dataplane:
+                description: Dataplane placement and Ferron image.
+                properties:
+                  adminListen:
+                    default: 127.0.0.1:9980
+                    description: Admin API bind for live reload / status (Ferron unique).
+                    type: string
+                  extraArgs:
+                    description: Extra Ferron CLI args.
+                    items:
+                      type: string
+                    type: array
+                  image:
+                    default: ghcr.io/ferronweb/ferron:3
+                    description: Ferron container image.
+                    type: string
+                  mode:
+                    default: Deployment
+                    description: '`Deployment` (Traefik/nginx style) or `DaemonSet` (Cilium-like node proxy).'
+                    enum:
+                    - Deployment
+                    - DaemonSet
+                    type: string
+                  replicas:
+                    default: 2
+                    description: Replicas when mode=Deployment.
+                    format: int32
+                    type: integer
+                  validateBeforeReload:
+                    default: true
+                    description: Run `ferron validate` + `ferron doctor` before publishing config.
+                    type: boolean
+                type: object
+              tls:
+                description: TLS / ACME defaults applied to every listener unless overridden.
+                nullable: true
+                properties:
+                  acme:
+                    default: false
+                    description: Enable automatic ACME for public hostnames.
+                    type: boolean
+                  acmeDirectory:
+                    description: ACME directory URL (defaults to Let's Encrypt).
+                    nullable: true
+                    type: string
+                  challenge:
+                    description: 'Challenge: Http01 | TlsAlpn01 | Dns01.'
+                    nullable: true
+                    type: string
+                  minVersion:
+                    default: '1.2'
+                    description: Minimum TLS version.
+                    type: string
+                  onDemand:
+                    default: false
+                    description: On-demand issuance for unknown SaaS custom domains (Ferron unique).
+                    type: boolean
+                type: object
+              upstream:
+                description: Default load-balancing & resilience for backends.
+                nullable: true
+                properties:
+                  circuitBreaking:
+                    default: true
+                    type: boolean
+                  healthChecks:
+                    default: true
+                    type: boolean
+                  loadBalancing:
+                    default: p2c-ewma
+                    description: random | round-robin | least-conn | p2c-ewma
+                    type: string
+                  retryBudgets:
+                    default: true
+                    description: Ferron retry budgets prevent retry storms (Istio-inspired, Ferron-native).
+                    type: boolean
+                type: object
+            required:
+            - dataplane
+            type: object
+          status:
+            description: Common progressive status used across Ferron Gateway CRs.
+            nullable: true
+            properties:
+              conditions:
+                description: Standard Kubernetes conditions.
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              configHash:
+                description: Last rendered Ferron config hash (sha256 hex).
+                nullable: true
+                type: string
+              message:
+                description: Optional message for operators.
+                nullable: true
+                type: string
+              observedGeneration:
+                description: Observed generation of the spec.
+                format: int64
+                nullable: true
+                type: integer
+              phase:
+                description: 'Human-readable phase: Pending | Ready | Degraded | Migrating | Failed.'
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        title: FerronGatewayConfig
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ferronpolicies.ferron.dev
+spec:
+  group: ferron.dev
+  names:
+    kind: FerronPolicy
+    plural: ferronpolicies
+    shortNames:
+    - fpol
+    singular: ferronpolicy
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for FerronPolicySpec via `CustomResource`
+        properties:
+          spec:
+            description: |-
+              FerronPolicy is the single attachment point for rate limits, auth, CORS,
+              canaries, abuse bans, and security headers — compiled into Ferron host/location blocks.
+            properties:
+              abuse:
+                description: Ferron abuse protection / automatic bans (unique vs nginx/Traefik).
+                nullable: true
+                properties:
+                  banSeconds:
+                    default: 600
+                    description: Ban duration seconds after threshold.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  enabled:
+                    default: true
+                    description: Enable Ferron automatic abuse bans.
+                    type: boolean
+                  fail2banJail:
+                    description: Fail2ban-style jail name for external integration.
+                    nullable: true
+                    type: string
+                type: object
+              auth:
+                nullable: true
+                properties:
+                  forwardUrl:
+                    nullable: true
+                    type: string
+                  mode:
+                    description: basic | forward | mtls
+                    type: string
+                  secretRef:
+                    nullable: true
+                    type: string
+                required:
+                - mode
+                type: object
+              canary:
+                nullable: true
+                properties:
+                  canaryPort:
+                    format: uint16
+                    maximum: 65535.0
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                  canaryService:
+                    type: string
+                  header:
+                    description: Optional header match that forces canary (sticky / debug).
+                    nullable: true
+                    type: string
+                  weight:
+                    description: Weight 0..=100 sent to canary upstream.
+                    format: uint8
+                    maximum: 255.0
+                    minimum: 0.0
+                    type: integer
+                required:
+                - canaryService
+                - weight
+                type: object
+              cors:
+                nullable: true
+                properties:
+                  allowCredentials:
+                    default: false
+                    type: boolean
+                  allowHeaders:
+                    default: []
+                    items:
+                      type: string
+                    type: array
+                  allowMethods:
+                    default: []
+                    items:
+                      type: string
+                    type: array
+                  allowOrigins:
+                    default: []
+                    items:
+                      type: string
+                    type: array
+                  maxAgeSeconds:
+                    format: uint32
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                type: object
+              rateLimit:
+                nullable: true
+                properties:
+                  burst:
+                    format: uint32
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                  key:
+                    default: ip
+                    description: ip | header:<name> | jwt_sub
+                    type: string
+                  requestsPerSecond:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                required:
+                - requestsPerSecond
+                type: object
+              rewrite:
+                nullable: true
+                properties:
+                  pathPrefix:
+                    nullable: true
+                    type: string
+                  redirect:
+                    nullable: true
+                    type: string
+                  stripPrefix:
+                    nullable: true
+                    type: string
+                type: object
+              securityHeaders:
+                nullable: true
+                properties:
+                  contentTypeNosniff:
+                    default: true
+                    type: boolean
+                  csp:
+                    nullable: true
+                    type: string
+                  frameDeny:
+                    default: true
+                    type: boolean
+                  hsts:
+                    default: true
+                    type: boolean
+                  referrerPolicy:
+                    nullable: true
+                    type: string
+                type: object
+              targetRef:
+                description: What this policy targets (Gateway / HTTPRoute / Ingress / Service).
+                properties:
+                  group:
+                    description: gateway.networking.k8s.io | networking.k8s.io | ""
+                    nullable: true
+                    type: string
+                  kind:
+                    description: Gateway | HTTPRoute | Ingress | Service
+                    type: string
+                  name:
+                    type: string
+                  namespace:
+                    nullable: true
+                    type: string
+                  sectionName:
+                    nullable: true
+                    type: string
+                required:
+                - kind
+                - name
+                type: object
+              timeout:
+                nullable: true
+                properties:
+                  idleSeconds:
+                    format: uint32
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                  requestSeconds:
+                    format: uint32
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                type: object
+            required:
+            - targetRef
+            type: object
+          status:
+            description: Common progressive status used across Ferron Gateway CRs.
+            nullable: true
+            properties:
+              conditions:
+                description: Standard Kubernetes conditions.
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              configHash:
+                description: Last rendered Ferron config hash (sha256 hex).
+                nullable: true
+                type: string
+              message:
+                description: Optional message for operators.
+                nullable: true
+                type: string
+              observedGeneration:
+                description: Observed generation of the spec.
+                format: int64
+                nullable: true
+                type: integer
+              phase:
+                description: 'Human-readable phase: Pending | Ready | Degraded | Migrating | Failed.'
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        title: FerronPolicy
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ferronobservabilities.ferron.dev
+spec:
+  group: ferron.dev
+  names:
+    kind: FerronObservability
+    plural: ferronobservabilities
+    shortNames:
+    - fobs
+    singular: ferronobservability
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for FerronObservabilitySpec via `CustomResource`
+        properties:
+          spec:
+            description: |-
+              FerronObservability configures request-correlated debugging that Ferron
+              embeds natively (W3C Trace Context, OTLP, control_plane metadata/span links).
+            properties:
+              clusterScope:
+                default: false
+                description: 'Scope: cluster-wide when namespace empty + clusterScope, else namespaced.'
+                type: boolean
+              controlPlane:
+                default:
+                  extra: {}
+                description: Injected as ferron.control_plane.* on every signal.
+                properties:
+                  cluster:
+                    nullable: true
+                    type: string
+                  environment:
+                    nullable: true
+                    type: string
+                  extra:
+                    additionalProperties:
+                      type: string
+                    default: {}
+                    description: Arbitrary extra ferron.control_plane.* keys.
+                    type: object
+                  team:
+                    nullable: true
+                    type: string
+                type: object
+              linkReconcileSpans:
+                default: true
+                description: Emit static OTEL span links from reconcile traces into dataplane request spans.
+                type: boolean
+              logging:
+                nullable: true
+                properties:
+                  accessLog:
+                    default: true
+                    description: Access logs always carry trace id for single-grep debugging.
+                    type: boolean
+                  format:
+                    default: json
+                    description: json | text
+                    type: string
+                type: object
+              metrics:
+                nullable: true
+                properties:
+                  path:
+                    default: /metrics
+                    type: string
+                  prometheus:
+                    default: true
+                    description: Expose Ferron Prometheus scrape endpoint.
+                    type: boolean
+                  serviceMonitor:
+                    default: true
+                    description: Create PodMonitor/ServiceMonitor when kube-prometheus is present.
+                    type: boolean
+                  statsd:
+                    default: false
+                    type: boolean
+                type: object
+              selector:
+                description: Selector of Gateways / Ingresses this profile applies to.
+                nullable: true
+                properties:
+                  matchLabels:
+                    additionalProperties:
+                      type: string
+                    default: {}
+                    type: object
+                type: object
+              tracing:
+                properties:
+                  otlpEndpoint:
+                    description: OTLP HTTP or gRPC endpoint, e.g. http://otel-collector:4318
+                    nullable: true
+                    type: string
+                  protocol:
+                    default: http/protobuf
+                    description: http/protobuf | grpc
+                    type: string
+                  sampleRatio:
+                    default: 1.0
+                    format: double
+                    type: number
+                  serviceName:
+                    default: ferron-gateway
+                    type: string
+                  w3cTraceContext:
+                    default: true
+                    description: Always-on W3C traceparent propagation (Ferron default).
+                    type: boolean
+                type: object
+            required:
+            - tracing
+            type: object
+          status:
+            description: Common progressive status used across Ferron Gateway CRs.
+            nullable: true
+            properties:
+              conditions:
+                description: Standard Kubernetes conditions.
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              configHash:
+                description: Last rendered Ferron config hash (sha256 hex).
+                nullable: true
+                type: string
+              message:
+                description: Optional message for operators.
+                nullable: true
+                type: string
+              observedGeneration:
+                description: Observed generation of the spec.
+                format: int64
+                nullable: true
+                type: integer
+              phase:
+                description: 'Human-readable phase: Pending | Ready | Degraded | Migrating | Failed.'
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        title: FerronObservability
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ferronmigrations.ferron.dev
+spec:
+  group: ferron.dev
+  names:
+    kind: FerronMigration
+    plural: ferronmigrations
+    shortNames:
+    - fmig
+    singular: ferronmigration
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for FerronMigrationSpec via `CustomResource`
+        properties:
+          spec:
+            description: |-
+              FerronMigration converts foreign Ingress / Gateway / VirtualService objects
+              into Ferron Gateway-managed Gateway API + FerronPolicy resources.
+
+              Enable like VictoriaMetrics `VMServiceScrape` converters for Prometheus Operator:
+              set `spec.enabled: true` and pick a source; the controller dual-reads and optionally
+              dual-writes until cutover.
+            properties:
+              annotationMaps:
+                default: {}
+                description: Map of known annotation prefixes to translate.
+                properties:
+                  ciliumPrefix:
+                    nullable: true
+                    type: string
+                  istioPrefix:
+                    nullable: true
+                    type: string
+                  nginxPrefix:
+                    description: e.g. nginx.ingress.kubernetes.io
+                    nullable: true
+                    type: string
+                  traefikPrefix:
+                    nullable: true
+                    type: string
+                type: object
+              emitReport:
+                default: true
+                description: Write dry-run translation report ConfigMap.
+                type: boolean
+              enabled:
+                default: false
+                description: Master switch — migration pipeline is inert until true.
+                type: boolean
+              mode:
+                default: observe
+                description: observe | translate | dual-write | cutover
+                enum:
+                - observe
+                - translate
+                - dual-write
+                - cutover
+                type: string
+              preserveSource:
+                default: true
+                description: Preserve original objects (do not delete on cutover).
+                type: boolean
+              selector:
+                description: Restrict conversion to matching objects.
+                nullable: true
+                properties:
+                  matchLabels:
+                    additionalProperties:
+                      type: string
+                    default: {}
+                    type: object
+                  names:
+                    default: []
+                    items:
+                      type: string
+                    type: array
+                  namespaces:
+                    default: []
+                    items:
+                      type: string
+                    type: array
+                type: object
+              source:
+                description: nginx-ingress | traefik | istio | cilium | auto
+                enum:
+                - nginx-ingress
+                - traefik
+                - istio
+                - cilium
+                - auto
+                type: string
+              targetGatewayClass:
+                default: ferron
+                description: Target GatewayClass / controller name for translated routes.
+                type: string
+            required:
+            - source
+            type: object
+          status:
+            nullable: true
+            properties:
+              applied:
+                default: 0
+                format: uint32
+                minimum: 0.0
+                type: integer
+              compatibilityScore:
+                description: 0..=100 estimated annotation coverage.
+                format: uint8
+                maximum: 255.0
+                minimum: 0.0
+                nullable: true
+                type: integer
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              discovered:
+                default: 0
+                format: uint32
+                minimum: 0.0
+                type: integer
+              failed:
+                default: 0
+                format: uint32
+                minimum: 0.0
+                type: integer
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+              phase:
+                nullable: true
+                type: string
+              reportRef:
+                nullable: true
+                type: string
+              translated:
+                default: 0
+                format: uint32
+                minimum: 0.0
+                type: integer
+              warnings:
+                items:
+                  type: string
+                type: array
+            type: object
+        required:
+        - spec
+        title: FerronMigration
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

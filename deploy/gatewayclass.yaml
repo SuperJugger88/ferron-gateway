@@ -1,0 +1,48 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: ferron
+spec:
+  controllerName: ferron.dev/gateway-controller
+  parametersRef:
+    group: ferron.dev
+    kind: FerronGatewayConfig
+    name: default
+---
+apiVersion: ferron.dev/v1alpha1
+kind: FerronGatewayConfig
+metadata:
+  name: default
+spec:
+  dataplane:
+    # Deployment = safe default. Switch to DaemonSet only with a node-proxy plan.
+    mode: Deployment
+    image: ghcr.io/ferronweb/ferron:3
+    replicas: 2
+    adminListen: "127.0.0.1:9980"
+    validateBeforeReload: true
+  tls:
+    # ACME / onDemand are OFF by default — enable after DNS + abuse controls are ready.
+    acme: false
+    onDemand: false
+    minVersion: "1.2"
+    # challenge: Http01   # or TlsAlpn01 / Dns01 — pick explicitly
+  upstream:
+    loadBalancing: p2c-ewma
+    healthChecks: true
+    circuitBreaking: true
+    retryBudgets: true
+  claims:
+    gatewayApi: true
+    ingress: true
+    controllerName: ferron.dev/gateway-controller
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: ferron
+  annotations:
+    # Not default class — avoids stealing traffic from nginx/traefik/cilium.
+    ingressclass.kubernetes.io/is-default-class: "false"
+spec:
+  controller: ferron.dev/gateway-controller

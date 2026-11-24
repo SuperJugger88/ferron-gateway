@@ -1,0 +1,23 @@
+[package]
+name = "ferron-gateway-controllers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "kube-rs reconcilers for Ferron Gateway control plane"
+
+[dependencies]
+indexmap = { workspace = true }
+futures = { workspace = true }
+gateway-api = { workspace = true }
+k8s-openapi = { workspace = true }
+kube = { workspace = true }
+ferron-gateway-api = { workspace = true }
+ferron-gateway-dataplane = { workspace = true }
+ferron-gateway-migrate = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

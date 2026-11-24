@@ -1,0 +1,27 @@
+apiVersion: ferron.dev/v1alpha1
+kind: FerronPolicy
+metadata:
+  name: app-edge
+  namespace: default
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: app
+  rateLimit:
+    requestsPerSecond: 100
+    burst: 50
+    key: ip
+  canary:
+    weight: 10
+    canaryService: app-canary
+    canaryPort: 8080
+    header: x-ferron-canary
+  abuse:
+    enabled: true
+    banSeconds: 600
+  securityHeaders:
+    hsts: true
+    frameDeny: true
+    contentTypeNosniff: true
+    csp: "default-src 'self'"

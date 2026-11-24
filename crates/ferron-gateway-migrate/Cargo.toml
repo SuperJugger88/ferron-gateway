@@ -1,0 +1,18 @@
+[package]
+name = "ferron-gateway-migrate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Migration converters from nginx/Traefik/Istio/Cilium into Ferron Gateway"
+
+[dependencies]
+indexmap = { workspace = true }
+ferron-gateway-api = { workspace = true }
+ferron-gateway-dataplane = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions = "1"

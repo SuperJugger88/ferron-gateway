@@ -1,0 +1,15 @@
+# VictoriaMetrics-style: flip enabled and walk observe → translate → dual-write → cutover
+apiVersion: ferron.dev/v1alpha1
+kind: FerronMigration
+metadata:
+  name: from-nginx
+  namespace: default
+spec:
+  enabled: true
+  source: nginx-ingress
+  mode: observe
+  targetGatewayClass: ferron
+  preserveSource: true
+  emitReport: true
+  annotationMaps:
+    nginxPrefix: nginx.ingress.kubernetes.io

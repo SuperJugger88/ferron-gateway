@@ -1,0 +1,28 @@
+image:
+  repository: ghcr.io/ferron-gateway-dev/ferron-gateway-operator
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+ferron:
+  image: ghcr.io/ferronweb/ferron:3
+  mode: Deployment
+  replicas: 2
+  validateBeforeReload: true
+
+tls:
+  acme: true
+  onDemand: true
+
+observability:
+  otlpEndpoint: ""
+  prometheus: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: "1"
+    memory: 256Mi

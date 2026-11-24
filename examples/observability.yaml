@@ -1,0 +1,25 @@
+apiVersion: ferron.dev/v1alpha1
+kind: FerronObservability
+metadata:
+  name: cluster-default
+  namespace: ferron-system
+spec:
+  clusterScope: true
+  tracing:
+    w3cTraceContext: true
+    otlpEndpoint: http://otel-collector.observability:4318
+    protocol: http/protobuf
+    serviceName: ferron-gateway
+    sampleRatio: 0.1
+  metrics:
+    prometheus: true
+    path: /metrics
+    serviceMonitor: true
+  logging:
+    format: json
+    accessLog: true
+  controlPlane:
+    cluster: prod-us-east-1
+    environment: production
+    team: platform
+  linkReconcileSpans: true
