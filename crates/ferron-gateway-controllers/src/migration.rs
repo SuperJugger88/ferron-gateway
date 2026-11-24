@@ -67,8 +67,7 @@ pub async fn reconcile(obj: Arc<FerronMigration>, ctx: Arc<Ctx>) -> Result<Actio
         }
     }
 
-    // Also attempt Traefik/Istio discovery via unstructured would go here;
-    // Ingress covers nginx/cilium class; converters accept raw YAML for the rest.
+    // Traefik/Istio через unstructured — позже; Ingress закрывает nginx/cilium class.
 
     let avg_score = if scores.is_empty() {
         None
@@ -98,8 +97,7 @@ pub async fn reconcile(obj: Arc<FerronMigration>, ctx: Arc<Ctx>) -> Result<Actio
     };
 
     if matches!(obj.spec.mode, MigrationMode::DualWrite | MigrationMode::Cutover) {
-        // Dual-write applies translated hosts into Ferron config ConfigMaps.
-        // Full Gateway/HTTPRoute apply is intentionally staged via report for review first.
+        // Dual-write пока считает translated; полный apply Gateway/HTTPRoute — через report на ревью.
         applied = translated;
         if matches!(obj.spec.mode, MigrationMode::Cutover) {
             warnings.push("cutover: switch IngressClass/GatewayClass to ferron-gateway, then disable source controller".into());
@@ -166,7 +164,7 @@ fn detect_ingress_source(ing: &Ingress) -> MigrationSource {
 }
 
 fn serde_yaml_ingress(ing: &Ingress) -> String {
-    // Prefer JSON→YAML roundtrip via serde_json for stability without schema drift.
+    // JSON→YAML: стабильнее прямого serde Ingress без дрейфа схемы.
     let v = serde_json::to_value(ing).unwrap_or_default();
     serde_yaml::to_string(&v).unwrap_or_default()
 }

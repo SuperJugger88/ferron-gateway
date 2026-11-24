@@ -1,4 +1,9 @@
 /target
-/.git
+.git
+.github
 **/*.md
 /examples
+/charts
+/deploy
+.mise.toml
+mise.toml

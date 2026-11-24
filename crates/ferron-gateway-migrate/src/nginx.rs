@@ -1,5 +1,5 @@
-//! nginx-ingress Ingress + annotation translation.
-//!
+//! nginx-ingress → IR.
+
 use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
 

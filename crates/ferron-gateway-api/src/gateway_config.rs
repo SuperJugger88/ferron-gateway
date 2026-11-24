@@ -1,13 +1,12 @@
-//! Cluster-scoped dataplane / GatewayClass parameters.
-//!
+//! Параметры dataplane / GatewayClass.
+
 use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::status::FerronStatus;
 
-/// FerronGatewayConfig parameterizes the Ferron 3 dataplane Deployment/DaemonSet
-/// attached to a GatewayClass (`parametersRef`).
+/// Параметры Ferron 3 dataplane для GatewayClass (`parametersRef`).
 #[derive(CustomResource, Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[kube(
     group = "ferron.dev",
@@ -19,15 +18,14 @@ use crate::status::FerronStatus;
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronGatewayConfigSpec {
-    /// Dataplane placement and Ferron image.
     pub dataplane: DataplaneSpec,
-    /// TLS / ACME defaults applied to every listener unless overridden.
+    /// TLS/ACME defaults для listeners.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tls: Option<TlsDefaults>,
-    /// Default load-balancing & resilience for backends.
+    /// LB / health / circuit / retry defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upstream: Option<UpstreamDefaults>,
-    /// Which stock APIs this controller claims.
+    /// Какие API (Gateway/Ingress) забирает этот инстанс.
     #[serde(default)]
     pub claims: ApiClaims,
 }
@@ -35,23 +33,20 @@ pub struct FerronGatewayConfigSpec {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DataplaneSpec {
-    /// Placement topology. Default Deployment (safe, no hostNetwork). DaemonSet is an explicit
-    /// ops choice (node-local proxy / Cilium-like) — pick it only with a clear networking plan.
+    /// По умолчанию Deployment; DaemonSet — осознанный node-local выбор.
     #[serde(default = "default_mode")]
     pub mode: DataplaneMode,
-    /// Ferron container image.
     #[serde(default = "default_ferron_image")]
     pub image: String,
-    /// Replicas when mode=Deployment.
+    /// Только для mode=Deployment.
     #[serde(default = "default_replicas")]
     pub replicas: i32,
-    /// Admin API bind for live reload / status (Ferron unique).
+    /// Admin API (reload/status); лучше 127.0.0.1.
     #[serde(default = "default_admin_addr")]
     pub admin_listen: String,
-    /// Run `ferron validate` + `ferron doctor` before publishing config.
+    /// `ferron validate`/`doctor` перед публикацией конфига.
     #[serde(default = "default_true")]
     pub validate_before_reload: bool,
-    /// Extra Ferron CLI args.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_args: Vec<String>,
 }
@@ -67,21 +62,19 @@ pub enum DataplaneMode {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct TlsDefaults {
-    /// Automatic ACME for public hostnames. Off by default — needs public DNS + challenge path;
-    /// enable per environment, do not assume cluster egress/DNS.
+    /// ACME. Выкл. по умолчанию — нужны DNS и challenge.
     #[serde(default)]
     pub acme: bool,
-    /// ACME directory URL (defaults to Let's Encrypt).
+    /// URL ACME directory (по умолчанию Let's Encrypt).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acme_directory: Option<String>,
     /// Challenge: Http01 | TlsAlpn01 | Dns01.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub challenge: Option<String>,
-    /// On-demand ACME for unknown hostnames (SaaS custom domains). Off by default:
-    /// powerful but abuse-prone (SNI spam) — enable only behind allowlists / known SaaS flows.
+    /// On-demand ACME для неизвестных host. Выкл. по умолчанию (риск SNI-abuse).
     #[serde(default)]
     pub on_demand: bool,
-    /// Minimum TLS version. Default 1.2 for compatibility; set "1.3" when clients allow.
+    /// Мин. TLS. По умолчанию 1.2; 1.3 — если клиенты позволяют.
     #[serde(default = "default_tls_min")]
     pub min_version: String,
 }
@@ -96,7 +89,7 @@ pub struct UpstreamDefaults {
     pub health_checks: bool,
     #[serde(default = "default_true")]
     pub circuit_breaking: bool,
-    /// Ferron retry budgets prevent retry storms (Istio-inspired, Ferron-native).
+    /// Retry budgets Ferron — защита от retry storm.
     #[serde(default = "default_true")]
     pub retry_budgets: bool,
 }
@@ -104,13 +97,12 @@ pub struct UpstreamDefaults {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiClaims {
-    /// Reconcile Gateway API Gateways/HTTPRoutes/GRPCRoutes.
     #[serde(default = "default_true")]
     pub gateway_api: bool,
-    /// Reconcile networking.k8s.io/v1 Ingress (class `ferron` only — never steals other classes).
+    /// Только Ingress с class `ferron`.
     #[serde(default = "default_true")]
     pub ingress: bool,
-    /// Ingress class name / GatewayClass name this instance owns.
+    /// Имя controller/class этого инстанса.
     #[serde(default = "default_controller_name")]
     pub controller_name: String,
 }

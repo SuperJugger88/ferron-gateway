@@ -1,5 +1,5 @@
-//! Ferron 3 dataplane model and config rendering.
-//!
+//! Модель dataplane и рендер Ferron 3.
+
 mod render;
 mod model;
 

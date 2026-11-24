@@ -1,26 +1,22 @@
-//! Shared status helpers.
-//!
+//! Общий status CR Ferron Gateway.
+
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::Condition;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Common progressive status used across Ferron Gateway CRs.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FerronStatus {
-    /// Observed generation of the spec.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_generation: Option<i64>,
-    /// Human-readable phase: Pending | Ready | Degraded | Migrating | Failed.
+    /// Pending | Ready | Degraded | Migrating | Failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,
-    /// Standard Kubernetes conditions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditions: Vec<Condition>,
-    /// Last rendered Ferron config hash (sha256 hex).
+    /// Hash последнего опубликованного ferron.conf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub config_hash: Option<String>,
-    /// Optional message for operators.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }

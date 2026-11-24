@@ -1,13 +1,12 @@
-//! Observability bridge: OTLP + Prometheus + Ferron control_plane span links.
-//!
+//! OTLP / Prometheus / control_plane span links.
+
 use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::status::FerronStatus;
 
-/// FerronObservability configures request-correlated debugging that Ferron
-/// embeds natively (W3C Trace Context, OTLP, control_plane metadata/span links).
+/// Профиль observability dataplane (W3C Trace Context, OTLP, control_plane).
 #[derive(CustomResource, Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[kube(
     group = "ferron.dev",
@@ -20,10 +19,10 @@ use crate::status::FerronStatus;
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronObservabilitySpec {
-    /// Scope: cluster-wide when namespace empty + clusterScope, else namespaced.
+    /// Кластерный профиль при `clusterScope`.
     #[serde(default)]
     pub cluster_scope: bool,
-    /// Selector of Gateways / Ingresses this profile applies to.
+    /// К каким Gateway/Ingress применять.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selector: Option<LabelSelector>,
     pub tracing: TracingSpec,
@@ -31,10 +30,10 @@ pub struct FerronObservabilitySpec {
     pub metrics: Option<MetricsSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logging: Option<LoggingSpec>,
-    /// Injected as ferron.control_plane.* on every signal.
+    /// Метаданные `ferron.control_plane.*` на сигналах.
     #[serde(default)]
     pub control_plane: ControlPlaneMeta,
-    /// Emit static OTEL span links from reconcile traces into dataplane request spans.
+    /// Линковать reconcile-span оператора с request-span dataplane.
     #[serde(default = "default_true")]
     pub link_reconcile_spans: bool,
 }
@@ -49,10 +48,10 @@ pub struct LabelSelector {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TracingSpec {
-    /// Always-on W3C traceparent propagation (Ferron default).
+    /// W3C traceparent (в Ferron включено по сути всегда).
     #[serde(default = "default_true")]
     pub w3c_trace_context: bool,
-    /// OTLP HTTP or gRPC endpoint, e.g. http://otel-collector:4318
+    /// OTLP endpoint, например http://otel-collector:4318
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub otlp_endpoint: Option<String>,
     /// http/protobuf | grpc
@@ -60,8 +59,7 @@ pub struct TracingSpec {
     pub protocol: String,
     #[serde(default = "default_service_name")]
     pub service_name: String,
-    /// Trace export sample ratio. Propagation (W3C) stays on; only OTLP export is sampled.
-    /// Default 0.1 — raise deliberately for debug; 1.0 is expensive in prod.
+    /// Sample export в OTLP (propagation не отключается). По умолчанию 0.1.
     #[serde(default = "default_sample_ratio")]
     pub sample_ratio: f64,
 }
@@ -69,14 +67,14 @@ pub struct TracingSpec {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MetricsSpec {
-    /// Expose Ferron Prometheus scrape endpoint.
+    /// Prometheus scrape endpoint Ferron.
     #[serde(default = "default_true")]
     pub prometheus: bool,
     #[serde(default = "default_metrics_path")]
     pub path: String,
     #[serde(default)]
     pub statsd: bool,
-    /// Create PodMonitor/ServiceMonitor. Off by default — enable when prometheus-operator CRDs exist.
+    /// ServiceMonitor. Выкл. по умолчанию — включать при наличии prometheus-operator.
     #[serde(default)]
     pub service_monitor: bool,
 }
@@ -87,7 +85,7 @@ pub struct LoggingSpec {
     /// json | text
     #[serde(default = "default_json")]
     pub format: String,
-    /// Access logs always carry trace id for single-grep debugging.
+    /// Access log с trace id.
     #[serde(default = "default_true")]
     pub access_log: bool,
 }
@@ -107,7 +105,7 @@ pub struct ControlPlaneMeta {
     pub environment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team: Option<String>,
-    /// Arbitrary extra ferron.control_plane.* keys.
+    /// Доп. ключи ferron.control_plane.*.
     #[serde(default)]
     pub extra: std::collections::BTreeMap<String, String>,
 }

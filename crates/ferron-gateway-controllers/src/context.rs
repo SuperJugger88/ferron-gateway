@@ -8,22 +8,40 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct Ctx {
     pub client: Client,
-    /// Trace id for this operator process — linked into Ferron control_plane span_links.
+    /// Process-level OTEL trace id (не класть в ferron.conf — ломает config hash).
     pub reconcile_trace_id: Arc<String>,
 }
 
 impl Ctx {
     pub fn new(client: Client) -> Arc<Self> {
-        // 32 hex chars for OTEL trace_id — stable for process lifetime
         let id = Uuid::new_v4().simple().to_string() + &Uuid::new_v4().simple().to_string();
         let reconcile_trace_id = Arc::new(id[..32].to_string());
         Arc::new(Self { client, reconcile_trace_id })
     }
 
-    /// Stable span id derived from resource identity (must not change every reconcile).
+    /// Стабильный 16-hex id от ключа ресурса — чтобы hash конфига не плясал между reconcile.
     pub fn span_id_for(resource_key: &str) -> String {
         let mut h = DefaultHasher::new();
         resource_key.hash(&mut h);
         format!("{:016x}", h.finish())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn span_id_is_stable_for_same_key() {
+        let a = Ctx::span_id_for("ns/name");
+        let b = Ctx::span_id_for("ns/name");
+        assert_eq!(a, b);
+        assert_eq!(a.len(), 16);
+        assert_ne!(a, Ctx::span_id_for("other"));
+    }
+
+    #[test]
+    fn uuid_simple_is_32_hex() {
+        assert_eq!(uuid::Uuid::new_v4().simple().to_string().len(), 32);
     }
 }

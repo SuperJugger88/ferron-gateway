@@ -1,5 +1,5 @@
-//! Cilium Ingress / CiliumEnvoyConfig light translation.
-//!
+//! Cilium Ingress / CEC → IR.
+
 use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
 
@@ -16,7 +16,7 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
 }
 
 fn convert_cilium_ingress(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateError> {
-    // Same shape as networking Ingress; Cilium-specific annotations differ.
+    // Форма как у networking Ingress; отличаются cilium-аннотации.
     let meta = &value["metadata"];
     let name = meta["name"].as_str().unwrap_or("unnamed").to_string();
     let ns = meta["namespace"].as_str().unwrap_or("default").to_string();

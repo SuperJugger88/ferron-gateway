@@ -17,8 +17,6 @@ use crate::error::{Error, Result};
 
 pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<Action> {
     let name = obj.name_any();
-    info!(%name, "reconcile FerronGatewayConfig");
-
     let mut meta = IndexMap::new();
     meta.insert("controller".into(), "ferron-gateway".into());
     meta.insert("gateway_config".into(), name.clone());
@@ -29,7 +27,8 @@ pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<A
             control_plane: ControlPlaneBlock {
                 metadata: meta,
                 span_links: vec![ferron_gateway_dataplane::SpanLink {
-                    trace_id: (*ctx.reconcile_trace_id).clone(),
+                    // Стабильные id от имени ресурса — иначе hash конфига меняется каждый reconcile.
+                    trace_id: Ctx::span_id_for(&format!("trace/ferrongatewayconfig/{name}")).repeat(2),
                     span_id: Ctx::span_id_for(&format!("ferrongatewayconfig/{name}")),
                     sampled: true,
                     attributes: IndexMap::from([
@@ -60,7 +59,7 @@ pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<A
     let conf = render_ferron_conf(&cfg)?;
     let hash = config_hash(&conf);
 
-    // Cluster-scoped config publishes a well-known ConfigMap in ferron-system.
+    // Cluster-scoped CR → ConfigMap в ferron-system.
     let cms: Api<ConfigMap> = Api::namespaced(ctx.client.clone(), "ferron-system");
     let cm = ConfigMap {
         metadata: ObjectMeta {
@@ -100,6 +99,9 @@ pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<A
         .status
         .as_ref()
         .is_some_and(|s| s.phase.as_deref() == Some("Ready") && s.config_hash.as_deref() == Some(hash.as_str()) && s.observed_generation == Some(generation));
+    if should_write || !already_ready {
+        info!(%name, %hash, should_write, "FerronGatewayConfig synced");
+    }
     if !already_ready {
         let api: Api<FerronGatewayConfig> = Api::all(ctx.client.clone());
         let status = FerronStatus::ready(generation, hash);

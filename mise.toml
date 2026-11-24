@@ -1,0 +1,83 @@
+[tools]
+rust = "1.100"
+"cargo:cargo-llvm-cov" = "latest"
+"cargo:cargo-nextest" = "latest"
+"cargo:cargo-deny" = "latest"
+"cargo:cargo-audit" = "latest"
+hadolint = "latest"
+trivy = "latest"
+gitleaks = "latest"
+syft = "latest"
+cosign = "latest"
+hyperfine = "latest"
+actionlint = "latest"
+shellcheck = "latest"
+
+[tasks.fmt]
+description = "Rust format check"
+run = "cargo fmt --all -- --check"
+
+[tasks.fmt-fix]
+description = "Apply rustfmt"
+run = "cargo fmt --all"
+
+[tasks.lint]
+description = "Clippy (deny warnings)"
+run = "cargo clippy --workspace --all-targets -- -D warnings"
+
+[tasks.test]
+description = "Tests via nextest"
+run = "cargo nextest run --workspace"
+
+[tasks.cov]
+description = "LLVM coverage >= 70% (api/dataplane/migrate)"
+run = 'cargo llvm-cov -p ferron-gateway-api -p ferron-gateway-dataplane -p ferron-gateway-migrate --fail-under-lines 70 --lcov --output-path target/lcov.info'
+
+[tasks.deny]
+description = "cargo-deny"
+run = "cargo deny check"
+
+[tasks.audit]
+description = "cargo-audit"
+run = "cargo audit"
+
+[tasks.hadolint]
+description = "Dockerfile lint"
+run = "hadolint Dockerfile"
+
+[tasks.secrets]
+description = "gitleaks"
+run = "gitleaks detect --source . --verbose --redact"
+
+[tasks.trivy-fs]
+description = "Trivy fs (vuln/secret/misconfig)"
+run = "trivy fs --severity HIGH,CRITICAL --exit-code 1 --scanners vuln,secret,misconfig ."
+
+[tasks.image]
+description = "docker build --load"
+run = "docker buildx build --load -t ferron-gateway:0.1.0 ."
+
+[tasks.trivy-image]
+description = "Trivy image scan"
+depends = ["image"]
+run = "trivy image --severity HIGH,CRITICAL --exit-code 1 ferron-gateway:0.1.0"
+
+[tasks.bench]
+description = "hyperfine crdgen"
+run = "cargo build -p ferron-gateway-operator --release --bin ferron-gateway-crdgen && hyperfine --warmup 3 --runs 20 --shell=none -- target/release/ferron-gateway-crdgen"
+
+[tasks.actionlint]
+description = "Lint GitHub Actions"
+run = "actionlint"
+
+[tasks.ci]
+description = "Full local CI gate"
+depends = ["fmt", "lint", "test", "cov", "hadolint", "secrets", "trivy-fs", "actionlint"]
+
+[tasks.check]
+description = "Fast loop"
+run = "cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo nextest run --workspace"
+
+[tasks.crdgen]
+description = "Regenerate CRDs"
+run = "cargo run -p ferron-gateway-operator --bin ferron-gateway-crdgen > deploy/crds/ferron-gateway.crds.yaml"

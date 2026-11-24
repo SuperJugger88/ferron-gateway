@@ -1,16 +1,13 @@
-//! Built-in migration from nginx / Traefik / Istio / Cilium (VictoriaMetrics-style).
-//!
+//! Миграция с nginx / Traefik / Istio / Cilium (как converters у VictoriaMetrics).
+
 use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 
-/// FerronMigration converts foreign Ingress / Gateway / VirtualService objects
-/// into Ferron Gateway-managed Gateway API + FerronPolicy resources.
+/// Конвертация чужих Ingress/Gateway/VirtualService в ресурсы Ferron Gateway.
 ///
-/// Enable like VictoriaMetrics `VMServiceScrape` converters for Prometheus Operator:
-/// set `spec.enabled: true` and pick a source; the controller dual-reads and optionally
-/// dual-writes until cutover.
+/// Включается через `spec.enabled` (observe → translate → dual-write → cutover).
 #[derive(CustomResource, Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[kube(
     group = "ferron.dev",
@@ -23,7 +20,7 @@ use serde::{Deserialize, Serialize};
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronMigrationSpec {
-    /// Master switch — migration pipeline is inert until true.
+    /// Главный рубильник — без true пайплайн спит.
     #[serde(default)]
     pub enabled: bool,
     /// nginx-ingress | traefik | istio | cilium | auto
@@ -31,19 +28,19 @@ pub struct FerronMigrationSpec {
     /// observe | translate | dual-write | cutover
     #[serde(default)]
     pub mode: MigrationMode,
-    /// Restrict conversion to matching objects.
+    /// Фильтр объектов для конвертации.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selector: Option<MigrationSelector>,
-    /// Target GatewayClass / controller name for translated routes.
+    /// Целевой GatewayClass.
     #[serde(default = "default_gateway_class")]
     pub target_gateway_class: String,
-    /// Preserve original objects (do not delete on cutover).
+    /// Не удалять исходные объекты на cutover.
     #[serde(default = "default_true")]
     pub preserve_source: bool,
-    /// Write dry-run translation report ConfigMap.
+    /// Писать отчёт конвертации в ConfigMap.
     #[serde(default = "default_true")]
     pub emit_report: bool,
-    /// Map of known annotation prefixes to translate.
+    /// Префиксы аннотаций для маппинга.
     #[serde(default)]
     pub annotation_maps: AnnotationMaps,
 }
@@ -61,14 +58,14 @@ pub enum MigrationSource {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema, Default, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum MigrationMode {
-    /// Read-only discovery + compatibility score.
+    /// Только discovery и оценка совместимости.
     #[default]
     Observe,
-    /// Emit translated Gateway/HTTPRoute/FerronPolicy YAML into status/report.
+    /// Сгенерировать перевод в report/status.
     Translate,
-    /// Apply translated objects while leaving source controllers serving traffic.
+    /// Применить перевод, трафик ещё у старого контроллера.
     DualWrite,
-    /// Flip IngressClass/GatewayClass ownership to Ferron Gateway and stop dual-write.
+    /// Переключить class на Ferron и выйти из dual-write.
     Cutover,
 }
 
@@ -86,7 +83,7 @@ pub struct MigrationSelector {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AnnotationMaps {
-    /// e.g. nginx.ingress.kubernetes.io
+    /// Например nginx.ingress.kubernetes.io
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nginx_prefix: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -112,7 +109,7 @@ pub struct FerronMigrationStatus {
     pub applied: u32,
     #[serde(default)]
     pub failed: u32,
-    /// 0..=100 estimated annotation coverage.
+    /// Оценка покрытия аннотаций 0..=100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compatibility_score: Option<u8>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

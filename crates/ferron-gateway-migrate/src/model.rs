@@ -1,5 +1,5 @@
-//! Translation output consumed by controllers / reports.
-//!
+//! Результат трансляции для контроллеров / отчётов.
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 

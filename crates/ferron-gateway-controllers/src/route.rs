@@ -1,5 +1,5 @@
-//! Gateway API HTTPRoute reconciler.
-//!
+//! HTTPRoute → ferron.conf.
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -104,7 +104,7 @@ pub async fn reconcile(obj: Arc<HttpRoute>, ctx: Arc<Ctx>) -> Result<Action> {
             control_plane: ControlPlaneBlock {
                 metadata: meta,
                 span_links: vec![SpanLink {
-                    trace_id: (*ctx.reconcile_trace_id).clone(),
+                    trace_id: Ctx::span_id_for(&format!("trace/{ns}/{name}")).repeat(2),
                     span_id: Ctx::span_id_for(&format!("{ns}/{name}")),
                     sampled: true,
                     attributes: IndexMap::from([

@@ -1,5 +1,5 @@
-//! Foreign controller → Ferron Gateway translation (VictoriaMetrics-style enable switch).
-//!
+//! Конвертеры чужих контроллеров → Ferron Gateway.
+
 mod nginx;
 mod traefik;
 mod istio;
@@ -23,7 +23,7 @@ pub enum MigrateError {
     Message(String),
 }
 
-/// Convert a raw YAML document from a foreign controller into Ferron Gateway IR.
+/// YAML чужого контроллера → IR Ferron Gateway.
 pub fn convert_document(source: MigrationSource, yaml: &str) -> Result<TranslationBundle, MigrateError> {
     let value: serde_yaml::Value = serde_yaml::from_str(yaml)?;
     let kind = value
@@ -68,7 +68,7 @@ fn detect_source(api: &str, kind: &str, requested: MigrationSource) -> Migration
     MigrationSource::Auto
 }
 
-/// Rough compatibility score for a set of annotations given known maps.
+/// Грубая оценка совместимости аннотаций.
 pub fn compatibility_score(annotations: &indexmap::IndexMap<String, String>, known_prefixes: &[&str]) -> u8 {
     if annotations.is_empty() {
         return 100;
@@ -79,9 +79,9 @@ pub fn compatibility_score(annotations: &indexmap::IndexMap<String, String>, kno
         if known_prefixes.iter().any(|p| key.starts_with(p)) && translate_annotation_key(key).is_some() {
             known += 1;
         } else if known_prefixes.iter().any(|p| key.starts_with(p)) {
-            // recognized prefix but no mapper yet
+            // Префикс знакомый, маппера ещё нет.
         } else {
-            known += 1; // non-controller annotations ignored as compatible
+            known += 1; // чужие аннотации не считаем несовместимостью
         }
     }
     ((known * 100) / total.max(1)) as u8
@@ -112,4 +112,61 @@ pub enum TranslatedAnnotation {
     Canary,
     Buffer,
     UnsupportedSnippet,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use indexmap::IndexMap;
+    use ferron_gateway_api::MigrationSource;
+
+    #[test]
+    fn compatibility_score_empty_is_100() {
+        let a = IndexMap::new();
+        assert_eq!(compatibility_score(&a, &["nginx.ingress.kubernetes.io/"]), 100);
+    }
+
+    #[test]
+    fn translate_known_annotations() {
+        assert_eq!(translate_annotation_key("nginx.ingress.kubernetes.io/limit-rps"), Some(TranslatedAnnotation::RateLimit));
+        assert_eq!(translate_annotation_key("nginx.ingress.kubernetes.io/configuration-snippet"), Some(TranslatedAnnotation::UnsupportedSnippet));
+        assert_eq!(translate_annotation_key("unrelated.io/foo"), None);
+    }
+
+    #[test]
+    fn convert_document_auto_nginx() {
+        let yaml = r#"
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: x
+  namespace: ns
+spec:
+  rules:
+    - host: x.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: svc
+                port:
+                  number: 80
+"#;
+        let bundle = convert_document(MigrationSource::Auto, yaml).unwrap();
+        assert_eq!(bundle.source_name, "x");
+        assert_eq!(bundle.hosts[0].hostname, "x.test");
+    }
+
+    #[test]
+    fn convert_document_unknown_kind_errors() {
+        let yaml = "apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+";
+        let err = convert_document(MigrationSource::Istio, yaml).unwrap_err();
+        assert!(matches!(err, MigrateError::UnsupportedKind(_)));
+    }
 }

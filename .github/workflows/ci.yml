@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+          cache: true
+      - name: fmt
+        run: mise run fmt
+      - name: clippy
+        run: mise run lint
+      - name: test
+        run: mise run test
+      - name: coverage
+        run: mise run cov
+      - name: upload lcov
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov
+          path: target/lcov.info
+          if-no-files-found: ignore
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+          cache: true
+      - name: gitleaks
+        run: mise run secrets
+      - name: trivy fs
+        run: mise run trivy-fs
+      - name: hadolint
+        run: mise run hadolint
+      - name: actionlint
+        run: mise run actionlint
+      - name: cargo deny
+        run: mise run deny
+      - name: cargo audit
+        run: mise run audit

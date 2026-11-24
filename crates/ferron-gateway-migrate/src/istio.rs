@@ -1,5 +1,5 @@
-//! Istio VirtualService / Gateway translation.
-//!
+//! Istio VirtualService / Gateway → IR.
+
 use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
 
@@ -66,7 +66,7 @@ fn convert_virtual_service(value: &serde_yaml::Value) -> Result<TranslationBundl
             if destinations.is_empty() {
                 continue;
             }
-            // Primary = highest weight or first
+            // Primary: max weight, иначе первый.
             let primary = destinations.iter().max_by_key(|d| d["weight"].as_u64().unwrap_or(100)).unwrap();
             let svc = primary["destination"]["host"].as_str().unwrap_or("").to_string();
             let port = primary["destination"]["port"]["number"].as_u64().unwrap_or(80) as u16;
@@ -92,11 +92,10 @@ fn convert_virtual_service(value: &serde_yaml::Value) -> Result<TranslationBundl
             warnings.push(format!("canary weights detected on {hostname} — emitted as FerronPolicy"));
         }
 
-        // stash canary on first policy below
         let _ = (canary_weight, canary_service);
     }
 
-    // extract canary from first http route with multiple destinations
+    // Canary из первого http-route с несколькими destination.
     let mut canary_weight = None;
     let mut canary_service = None;
     for route in &http {

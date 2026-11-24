@@ -16,8 +16,7 @@ pub async fn reconcile(obj: Arc<FerronPolicy>, ctx: Arc<Ctx>) -> Result<Action> 
     let name = obj.name_any();
     info!(%ns, %name, target = %obj.spec.target_ref.kind, "reconcile FerronPolicy");
 
-    // Policies are compiled into Ferron host/location blocks by the route/ingress reconcilers.
-    // Here we validate attachment references and mark Ready.
+    // Политика вшивается в host/location в route/ingress reconciler; здесь — валидация targetRef.
     if obj.spec.target_ref.name.is_empty() {
         return Err(Error::Message("targetRef.name is required".into()));
     }

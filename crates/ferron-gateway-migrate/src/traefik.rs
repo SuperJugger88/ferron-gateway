@@ -1,5 +1,5 @@
-//! Traefik IngressRoute translation.
-//!
+//! Traefik IngressRoute → IR.
+
 use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
 
@@ -71,7 +71,7 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
 }
 
 fn parse_traefik_match(expr: &str) -> (String, String) {
-    // Host(`x`) && PathPrefix(`/y`)
+    // Traefik match: Host(`x`) && PathPrefix(`/y`).
     let mut host = String::new();
     let mut path = "/".to_string();
     if let Some(start) = expr.find("Host(`") {

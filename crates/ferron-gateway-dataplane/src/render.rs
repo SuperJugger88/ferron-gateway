@@ -1,5 +1,5 @@
-//! Render Ferron 3 `.conf` text from the IR.
-//!
+//! Рендер текста ferron.conf из IR.
+
 use std::fmt::Write as _;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -16,7 +16,7 @@ pub enum RenderError {
     Fmt(#[from] std::fmt::Error),
 }
 
-/// Stable hash of rendered config for status.configHash.
+/// Стабильный hash конфига для status.configHash.
 pub fn config_hash(conf: &str) -> String {
     let mut h = DefaultHasher::new();
     conf.hash(&mut h);
@@ -303,5 +303,166 @@ mod tests {
         assert!(conf.contains("abuse_ban 600"));
         assert!(conf.contains("proxy http://api.default.svc:80"));
         assert!(!config_hash(&conf).is_empty());
+    }
+
+    #[test]
+    fn empty_host_errors() {
+        let cfg = FerronConfig {
+            global: GlobalBlock::default(),
+            hosts: vec![HostBlock {
+                hostname: "x".into(),
+                listen_port: 80,
+                https: false,
+                control_plane: None,
+                locations: vec![],
+                default_proxy: None,
+            }],
+        };
+        assert!(render_ferron_conf(&cfg).is_err());
+    }
+
+    #[test]
+    fn multi_upstream_and_canary() {
+        let cfg = FerronConfig {
+            global: GlobalBlock::default(),
+            hosts: vec![HostBlock {
+                hostname: "app.example.com".into(),
+                listen_port: 443,
+                https: true,
+                control_plane: None,
+                locations: vec![LocationBlock {
+                    path: "/".into(),
+                    path_type: PathType::Prefix,
+                    upstream: Some(Upstream {
+                        targets: vec!["http://a:80".into(), "http://b:80".into()],
+                        load_balancing: "p2c-ewma".into(),
+                        health_checks: true,
+                        circuit_breaking: true,
+                        retry_budgets: true,
+                    }),
+                    canary: Some(CanarySplit {
+                        weight: 10,
+                        canary: Upstream {
+                            targets: vec!["http://canary:80".into()],
+                            load_balancing: "round-robin".into(),
+                            health_checks: true,
+                            circuit_breaking: false,
+                            retry_budgets: true,
+                        },
+                        header: Some("x-canary".into()),
+                    }),
+                    rate_limit: None,
+                    abuse: None,
+                    security_headers: false,
+                    rewrite_strip_prefix: Some("/api".into()),
+                    redirect: None,
+                    auth: Some(AuthCfg { mode: "forward".into(), forward_url: Some("http://auth:8080".into()) }),
+                    timeout_secs: Some(15),
+                }],
+                default_proxy: None,
+            }],
+        };
+        let conf = render_ferron_conf(&cfg).unwrap();
+        assert!(conf.contains("lb p2c-ewma"));
+        assert!(conf.contains("canary 10"));
+        assert!(conf.contains("forward_auth http://auth:8080"));
+        assert!(conf.contains("match_header x-canary"));
+        assert_eq!(config_hash(&conf).len(), 16);
+    }
+
+    #[test]
+    fn exact_and_regex_locations() {
+        let cfg = FerronConfig {
+            global: GlobalBlock {
+                control_plane: ControlPlaneBlock::default(),
+                observability: None,
+                admin_listen: None,
+                tls: Some(GlobalTls {
+                    acme: false,
+                    on_demand: false,
+                    min_version: "1.3".into(),
+                    acme_directory: None,
+                }),
+            },
+            hosts: vec![HostBlock {
+                hostname: "_".into(),
+                listen_port: 80,
+                https: false,
+                control_plane: None,
+                locations: vec![
+                    LocationBlock {
+                        path: "/healthz".into(),
+                        path_type: PathType::Exact,
+                        upstream: Some(Upstream {
+                            targets: vec!["http://health:8080".into()],
+                            load_balancing: "round-robin".into(),
+                            health_checks: false,
+                            circuit_breaking: false,
+                            retry_budgets: false,
+                        }),
+                        canary: None,
+                        rate_limit: None,
+                        abuse: None,
+                        security_headers: false,
+                        rewrite_strip_prefix: None,
+                        redirect: None,
+                        auth: Some(AuthCfg { mode: "mtls".into(), forward_url: None }),
+                        timeout_secs: None,
+                    },
+                    LocationBlock {
+                        path: "^/v[0-9]+/".into(),
+                        path_type: PathType::Regex,
+                        upstream: None,
+                        canary: None,
+                        rate_limit: None,
+                        abuse: None,
+                        security_headers: false,
+                        rewrite_strip_prefix: None,
+                        redirect: Some("https://example.com".into()),
+                        auth: Some(AuthCfg { mode: "basic".into(), forward_url: None }),
+                        timeout_secs: None,
+                    },
+                ],
+                default_proxy: Some(Upstream {
+                    targets: vec!["http://fallback:80".into()],
+                    load_balancing: "least-conn".into(),
+                    health_checks: true,
+                    circuit_breaking: true,
+                    retry_budgets: true,
+                }),
+            }],
+        };
+        let conf = render_ferron_conf(&cfg).unwrap();
+        assert!(conf.contains("location = /healthz"));
+        assert!(conf.contains("location ~ ^/v[0-9]+/"));
+        assert!(conf.contains("min_version 1.3"));
+        assert!(conf.contains("mtls"));
+        assert!(conf.contains("basic_auth"));
+        assert!(conf.contains("redirect https://example.com"));
+    }
+
+    #[test]
+    fn hash_stable_for_same_config() {
+        let cfg = FerronConfig {
+            global: GlobalBlock::default(),
+            hosts: vec![HostBlock {
+                hostname: "a".into(),
+                listen_port: 80,
+                https: false,
+                control_plane: None,
+                locations: vec![],
+                default_proxy: Some(Upstream {
+                    targets: vec!["http://x:1".into()],
+                    load_balancing: "random".into(),
+                    health_checks: false,
+                    circuit_breaking: false,
+                    retry_budgets: false,
+                }),
+            }],
+        };
+        let a = render_ferron_conf(&cfg).unwrap();
+        let b = render_ferron_conf(&cfg).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(config_hash(&a), config_hash(&b));
     }
 }

@@ -1,13 +1,12 @@
-//! Traffic / security policies attached to Gateways, Routes, or Services.
-//!
+//! Политики трафика/безопасности (attachment к Gateway/Route/Ingress/Service).
+
 use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::status::FerronStatus;
 
-/// FerronPolicy is the single attachment point for rate limits, auth, CORS,
-/// canaries, abuse bans, and security headers — compiled into Ferron host/location blocks.
+/// Политики (rate limit, auth, CORS, canary, abuse, headers) → блоки Ferron.
 #[derive(CustomResource, Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[kube(
     group = "ferron.dev",
@@ -20,7 +19,7 @@ use crate::status::FerronStatus;
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronPolicySpec {
-    /// What this policy targets (Gateway / HTTPRoute / Ingress / Service).
+    /// Цель политики (Gateway / HTTPRoute / Ingress / Service).
     pub target_ref: PolicyTargetRef,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_limit: Option<RateLimit>,
@@ -32,7 +31,7 @@ pub struct FerronPolicySpec {
     pub canary: Option<CanaryPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub security_headers: Option<SecurityHeaders>,
-    /// Ferron abuse protection / automatic bans (unique vs nginx/Traefik).
+    /// Abuse bans Ferron (opt-in).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abuse: Option<AbusePolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,18 +95,18 @@ pub struct CorsPolicy {
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CanaryPolicy {
-    /// Weight 0..=100 sent to canary upstream.
+    /// Доля canary 0..=100.
     pub weight: u8,
     pub canary_service: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub canary_port: Option<u16>,
-    /// Optional header match that forces canary (sticky / debug).
+    /// Заголовок, форсирующий canary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header: Option<String>,
 }
 
-/// When this block is present, secure browser defaults turn on (HSTS / frame deny / nosniff).
-/// CSP and referrer stay explicit — wrong CSP breaks apps, so devops must set them.
+/// При наличии блока — HSTS / frame deny / nosniff.
+/// CSP и referrer только явно (легко сломать приложение).
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityHeaders {
@@ -123,17 +122,16 @@ pub struct SecurityHeaders {
     pub referrer_policy: Option<String>,
 }
 
-/// Opt-in: presence of this block opts the target into Ferron abuse bans.
+/// Само наличие блока включает abuse bans (opt-in).
 #[derive(Serialize, Deserialize, Clone, Debug, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AbusePolicy {
-    /// Enable Ferron automatic abuse bans.
     #[serde(default = "default_true")]
     pub enabled: bool,
-    /// Ban duration seconds after threshold. Tune per threat model.
+    /// Длительность бана, сек.
     #[serde(default = "default_ban")]
     pub ban_seconds: u32,
-    /// Fail2ban-style jail name for external integration.
+    /// Jail для внешней интеграции (fail2ban-style).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fail2ban_jail: Option<String>,
 }

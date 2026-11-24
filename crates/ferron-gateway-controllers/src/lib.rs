@@ -1,5 +1,5 @@
-//! Ferron Gateway reconcilers (kube-rs).
-//!
+//! Reconcilers на kube-rs.
+
 pub mod context;
 pub mod gateway_config;
 pub mod ingress;
@@ -22,7 +22,7 @@ use ferron_gateway_api::{
     FerronGatewayConfig, FerronMigration, FerronObservability, FerronPolicy,
 };
 
-/// Spawn all controllers. Blocks until shutdown.
+/// Запуск всех контроллеров (блокирует до shutdown).
 pub async fn run(client: kube::Client) -> Result<(), Error> {
     let ctx = Ctx::new(client.clone());
 
@@ -54,7 +54,7 @@ pub async fn run(client: kube::Client) -> Result<(), Error> {
         .run(ingress::reconcile, ingress::error_policy, ctx.clone())
         .for_each(|_| futures::future::ready(()));
 
-    // Gateway API HTTPRoute controller (optional — CRDs may be absent).
+    // HTTPRoute опционален: CRD Gateway API может отсутствовать.
     let route_ctrl = route::run(ctx.clone());
 
     tokio::select! {

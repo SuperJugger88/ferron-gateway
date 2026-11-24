@@ -1,5 +1,5 @@
-//! Emit CRD YAML for all Ferron Gateway custom resources.
-//!
+//! Печать CRD YAML.
+
 use kube::CustomResourceExt;
 use ferron_gateway_api::{
     FerronGatewayConfig, FerronMigration, FerronObservability, FerronPolicy,

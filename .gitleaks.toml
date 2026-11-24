@@ -1,0 +1,7 @@
+title = "ferron-gateway"
+[allowlist]
+description = "bench/test fixtures"
+paths = [
+  '''target/''',
+  '''Cargo.lock''',
+]

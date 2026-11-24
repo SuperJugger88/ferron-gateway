@@ -1,9 +1,9 @@
-//! Intermediate representation between K8s objects and Ferron config.
-//!
+//! IR между объектами K8s и ferron.conf.
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-/// Full Ferron configuration document Ferron Gateway intends to publish.
+/// Полный конфиг Ferron к публикации.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct FerronConfig {
     pub global: GlobalBlock,
