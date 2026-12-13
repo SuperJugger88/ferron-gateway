@@ -16,6 +16,13 @@ spec:
         app.kubernetes.io/name: ferron-gateway-operator
     spec:
       serviceAccountName: ferron-gateway-operator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: operator
           image: ferron-gateway:0.1.0

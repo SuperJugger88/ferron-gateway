@@ -9,26 +9,30 @@ kind: ClusterRole
 metadata:
   name: ferron-gateway-operator
 rules:
+  # Explicit CRDs (no resources:["*"] — KSV-0046)
   - apiGroups: ["ferron.dev"]
-    resources: ["*"]
-    verbs: ["*"]
+    resources:
+      - ferrongatewayconfigs
+      - ferronpolicies
+      - ferronobservabilities
+      - ferronmigrations
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
   - apiGroups: ["ferron.dev"]
-    resources: ["*/status"]
+    resources:
+      - ferrongatewayconfigs/status
+      - ferronpolicies/status
+      - ferronobservabilities/status
+      - ferronmigrations/status
     verbs: ["get", "patch", "update"]
+  # Controllers only read Gateway API / Ingress and write ConfigMaps
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["gateways", "gatewayclasses", "httproutes", "grpcroutes", "referencegrants"]
-    verbs: ["get", "list", "watch", "patch", "update"]
-  - apiGroups: ["gateway.networking.k8s.io"]
-    resources: ["httproutes/status", "gateways/status", "gatewayclasses/status"]
-    verbs: ["get", "patch", "update"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses", "ingressclasses"]
-    verbs: ["get", "list", "watch", "patch", "update"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: [""]
-    resources: ["services", "endpoints", "pods", "configmaps", "secrets", "namespaces"]
-    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
-  - apiGroups: ["apps"]
-    resources: ["deployments", "daemonsets"]
+    resources: ["configmaps"]
     verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]
