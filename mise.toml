@@ -1,4 +1,4 @@
-# Local tool versions only (tasks → justfile). CI installs tools per-job, not via mise.
+# Local tool versions and tasks. CI installs tools per-job, not via mise.
 [tools]
 rust = "1.100"
 "cargo:cargo-llvm-cov" = "latest"
@@ -13,3 +13,62 @@ cosign = "latest"
 hyperfine = "latest"
 actionlint = "latest"
 shellcheck = "latest"
+
+[tasks.fmt]
+run = "cargo fmt --all -- --check"
+
+[tasks.fmt-fix]
+run = "cargo fmt --all"
+
+[tasks.lint]
+run = "cargo clippy --workspace --all-targets -- -D warnings"
+
+[tasks.test]
+run = "cargo nextest run --workspace"
+
+[tasks.cov]
+run = "cargo llvm-cov -p ferron-gateway-api -p ferron-gateway-dataplane -p ferron-gateway-migrate --fail-under-lines 70 --lcov --output-path target/lcov.info"
+
+[tasks.deny]
+run = "cargo deny check"
+
+[tasks.audit]
+run = "cargo audit"
+
+[tasks.hadolint]
+run = "hadolint Dockerfile"
+
+[tasks.secrets]
+run = "gitleaks detect --source . --verbose --redact"
+
+[tasks.trivy-fs]
+run = "trivy fs --severity HIGH,CRITICAL --exit-code 1 --scanners vuln,secret,misconfig ."
+
+[tasks.image]
+run = "docker buildx build --load -t ferron-gateway:0.1.0 ."
+
+[tasks.trivy-image]
+depends = ["image"]
+run = "trivy image --severity HIGH,CRITICAL --exit-code 1 ferron-gateway:0.1.0"
+
+[tasks.bench]
+run = [
+  "cargo build -p ferron-gateway-operator --release --bin ferron-gateway-crdgen",
+  "hyperfine --warmup 3 --runs 20 --shell=none -- target/release/ferron-gateway-crdgen",
+]
+
+[tasks.actionlint]
+run = "actionlint"
+
+[tasks.ci]
+depends = ["fmt", "lint", "test", "cov", "hadolint", "secrets", "trivy-fs", "actionlint"]
+
+[tasks.check]
+run = [
+  "cargo fmt --all",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo nextest run --workspace",
+]
+
+[tasks.crdgen]
+run = "cargo run -p ferron-gateway-operator --bin ferron-gateway-crdgen > deploy/crds/ferron-gateway.crds.yaml"
