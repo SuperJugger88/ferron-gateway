@@ -27,9 +27,8 @@ jobs:
           tags: ferron-gateway:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - uses: jdx/mise-action@v2
+      - uses: aquasecurity/trivy-action@0.28.0
         with:
-          install: true
-          cache: true
-      - name: trivy image
-        run: trivy image --severity HIGH,CRITICAL --exit-code 1 ferron-gateway:${{ github.sha }}
+          image-ref: ferron-gateway:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"

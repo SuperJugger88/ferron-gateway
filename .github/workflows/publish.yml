@@ -57,22 +57,23 @@ jobs:
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - uses: jdx/mise-action@v2
+      - uses: anchore/sbom-action@v0
         with:
-          install: true
-          cache: true
-      - name: Syft SBOM
-        run: |
-          mkdir -p dist
-          # SBOM for the pushed image digest
-          IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}"
-          syft "$IMAGE" -o spdx-json > dist/sbom.spdx.json
-          syft "$IMAGE" -o cyclonedx-json > dist/sbom.cdx.json
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: dist/sbom.spdx.json
+      - name: CycloneDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: dist/sbom.cdx.json
       - name: Upload SBOM artifacts
         uses: actions/upload-artifact@v4
         with:
           name: sbom
           path: dist/
+      - uses: sigstore/cosign-installer@v3
       - name: Cosign sign image
         env:
           COSIGN_YES: "true"
@@ -85,7 +86,8 @@ jobs:
         run: |
           IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}"
           cosign attest --yes --predicate dist/sbom.spdx.json --type spdxjson "$IMAGE"
-      - name: Trivy image (published digest)
-        run: |
-          trivy image --severity HIGH,CRITICAL --exit-code 1 \
-            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}"
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
