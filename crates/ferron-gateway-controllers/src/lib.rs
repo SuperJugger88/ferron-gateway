@@ -1,26 +1,24 @@
 //! Reconcilers на kube-rs.
 
 pub mod context;
+pub mod error;
 pub mod gateway_config;
 pub mod ingress;
 pub mod migration;
 pub mod observability;
 pub mod policy;
 pub mod route;
-pub mod error;
 
 pub use context::Ctx;
 pub use error::Error;
 
 use futures::StreamExt;
+use kube::Api;
 use kube::runtime::controller::Controller;
 use kube::runtime::watcher::Config;
-use kube::Api;
 use tracing::info;
 
-use ferron_gateway_api::{
-    FerronGatewayConfig, FerronMigration, FerronObservability, FerronPolicy,
-};
+use ferron_gateway_api::{FerronGatewayConfig, FerronMigration, FerronObservability, FerronPolicy};
 
 /// Запуск всех контроллеров (блокирует до shutdown).
 pub async fn run(client: kube::Client) -> Result<(), Error> {
@@ -35,7 +33,11 @@ pub async fn run(client: kube::Client) -> Result<(), Error> {
     info!("ferron-gateway controllers starting");
 
     let cfg_ctrl = Controller::new(gateway_configs, Config::default())
-        .run(gateway_config::reconcile, gateway_config::error_policy, ctx.clone())
+        .run(
+            gateway_config::reconcile,
+            gateway_config::error_policy,
+            ctx.clone(),
+        )
         .for_each(|_| futures::future::ready(()));
 
     let pol_ctrl = Controller::new(policies, Config::default())
@@ -43,7 +45,11 @@ pub async fn run(client: kube::Client) -> Result<(), Error> {
         .for_each(|_| futures::future::ready(()));
 
     let obs_ctrl = Controller::new(obs, Config::default())
-        .run(observability::reconcile, observability::error_policy, ctx.clone())
+        .run(
+            observability::reconcile,
+            observability::error_policy,
+            ctx.clone(),
+        )
         .for_each(|_| futures::future::ready(()));
 
     let mig_ctrl = Controller::new(migrations, Config::default())

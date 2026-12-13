@@ -1,10 +1,10 @@
 //! nginx-ingress → IR.
 
-use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
+use indexmap::IndexMap;
 
-use crate::model::{TranslationBundle, TranslatedPolicy, host_from_rule};
-use crate::{MigrateError, compatibility_score, translate_annotation_key, TranslatedAnnotation};
+use crate::model::{TranslatedPolicy, TranslationBundle, host_from_rule};
+use crate::{MigrateError, TranslatedAnnotation, compatibility_score, translate_annotation_key};
 
 pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateError> {
     let meta = &value["metadata"];
@@ -31,10 +31,14 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
         .collect();
 
     let mut hosts = Vec::new();
-    let rules = value["spec"]["rules"].as_sequence().cloned().unwrap_or_default();
+    let rules = value["spec"]["rules"]
+        .as_sequence()
+        .cloned()
+        .unwrap_or_default();
     for rule in rules {
         let hostname = rule["host"].as_str().unwrap_or("").to_string();
-        let https = tls_hosts.iter().any(|h| h == &hostname) || annotations.keys().any(|k| k.contains("ssl-redirect"));
+        let https = tls_hosts.iter().any(|h| h == &hostname)
+            || annotations.keys().any(|k| k.contains("ssl-redirect"));
         let mut paths = Vec::new();
         if let Some(http_paths) = rule["http"]["paths"].as_sequence() {
             for p in http_paths {
@@ -44,10 +48,17 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
                     "ImplementationSpecific" => PathType::Prefix,
                     _ => PathType::Prefix,
                 };
-                let svc = p["backend"]["service"]["name"].as_str().unwrap_or("").to_string();
+                let svc = p["backend"]["service"]["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string();
                 let port = p["backend"]["service"]["port"]["number"]
                     .as_u64()
-                    .or_else(|| p["backend"]["service"]["port"]["number"].as_i64().map(|i| i as u64))
+                    .or_else(|| {
+                        p["backend"]["service"]["port"]["number"]
+                            .as_i64()
+                            .map(|i| i as u64)
+                    })
                     .unwrap_or(80) as u16;
                 if svc.is_empty() {
                     continue;
@@ -93,10 +104,14 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
                 }
             }
             Some(TranslatedAnnotation::UnsupportedSnippet) => {
-                warnings.push(format!("snippet annotation {k} cannot be auto-migrated; use FerronPolicy"));
+                warnings.push(format!(
+                    "snippet annotation {k} cannot be auto-migrated; use FerronPolicy"
+                ));
             }
             Some(TranslatedAnnotation::Rewrite) => {
-                warnings.push(format!("rewrite {k}={v} — verify path semantics (Ferron strips location prefix)"));
+                warnings.push(format!(
+                    "rewrite {k}={v} — verify path semantics (Ferron strips location prefix)"
+                ));
             }
             Some(TranslatedAnnotation::Buffer) | None => {}
         }

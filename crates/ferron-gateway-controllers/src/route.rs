@@ -13,11 +13,11 @@ use kube::runtime::watcher::Config;
 use kube::{Api, ResourceExt};
 use tracing::{info, warn};
 
-use gateway_api::httproutes::{HttpRoute, HttpRouteRulesMatchesPathType};
 use ferron_gateway_dataplane::{
     ControlPlaneBlock, FerronConfig, GlobalBlock, HostBlock, LocationBlock, ObservabilityBlock,
     PathType, SpanLink, Upstream, config_hash, render_ferron_conf,
 };
+use gateway_api::httproutes::{HttpRoute, HttpRouteRulesMatchesPathType};
 
 use crate::context::Ctx;
 use crate::error::{Error, Result};
@@ -70,7 +70,9 @@ pub async fn reconcile(obj: Arc<HttpRoute>, ctx: Arc<Ctx>) -> Result<Action> {
                     Some(p) => {
                         let pt = match p.r#type {
                             Some(HttpRouteRulesMatchesPathType::Exact) => PathType::Exact,
-                            Some(HttpRouteRulesMatchesPathType::RegularExpression) => PathType::Regex,
+                            Some(HttpRouteRulesMatchesPathType::RegularExpression) => {
+                                PathType::Regex
+                            }
                             _ => PathType::Prefix,
                         };
                         (p.value.clone().unwrap_or_else(|| "/".into()), pt)
@@ -136,15 +138,25 @@ pub async fn reconcile(obj: Arc<HttpRoute>, ctx: Arc<Ctx>) -> Result<Action> {
         metadata: ObjectMeta {
             name: Some(cm_name.clone()),
             namespace: Some(ns.clone()),
-            labels: Some([("app.kubernetes.io/managed-by".into(), "ferron-gateway".into())].into()),
+            labels: Some(
+                [(
+                    "app.kubernetes.io/managed-by".into(),
+                    "ferron-gateway".into(),
+                )]
+                .into(),
+            ),
             annotations: Some([("ferron.dev/config-hash".into(), hash)].into()),
             ..Default::default()
         },
         data: Some([("ferron.conf".into(), conf)].into()),
         ..Default::default()
     };
-    cms.patch(&cm_name, &PatchParams::apply("ferron-gateway-operator").force(), &Patch::Apply(&cm))
-        .await?;
+    cms.patch(
+        &cm_name,
+        &PatchParams::apply("ferron-gateway-operator").force(),
+        &Patch::Apply(&cm),
+    )
+    .await?;
 
     Ok(Action::requeue(Duration::from_secs(300)))
 }
@@ -172,15 +184,9 @@ fn location(path: String, path_type: PathType, target: String) -> LocationBlock 
 }
 
 fn parent_claimed(route: &HttpRoute) -> bool {
-    route
-        .spec
-        .parent_refs
-        .iter()
-        .flatten()
-        .any(|p| {
-            p.name.contains("ferron")
-                || p.group.as_deref() == Some("gateway.networking.k8s.io")
-        })
+    route.spec.parent_refs.iter().flatten().any(|p| {
+        p.name.contains("ferron") || p.group.as_deref() == Some("gateway.networking.k8s.io")
+    })
 }
 
 pub fn error_policy(obj: Arc<HttpRoute>, err: &Error, _ctx: Arc<Ctx>) -> Action {

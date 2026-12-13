@@ -14,7 +14,7 @@ use crate::status::FerronStatus;
     kind = "FerronGatewayConfig",
     plural = "ferrongatewayconfigs",
     shortname = "fgc",
-    status = "FerronStatus",
+    status = "FerronStatus"
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronGatewayConfigSpec {
@@ -117,11 +117,27 @@ impl Default for ApiClaims {
     }
 }
 
-fn default_mode() -> DataplaneMode { DataplaneMode::Deployment }
-fn default_ferron_image() -> String { "ghcr.io/ferronweb/ferron:3".into() }
-fn default_replicas() -> i32 { 2 }
-fn default_admin_addr() -> String { "127.0.0.1:9980".into() }
-fn default_true() -> bool { true }
-fn default_tls_min() -> String { "1.2".into() }
-fn default_lb() -> String { "p2c-ewma".into() }
-fn default_controller_name() -> String { "ferron.dev/gateway-controller".into() }
+fn default_mode() -> DataplaneMode {
+    DataplaneMode::Deployment
+}
+fn default_ferron_image() -> String {
+    "ghcr.io/ferronweb/ferron:3".into()
+}
+fn default_replicas() -> i32 {
+    2
+}
+fn default_admin_addr() -> String {
+    "127.0.0.1:9980".into()
+}
+fn default_true() -> bool {
+    true
+}
+fn default_tls_min() -> String {
+    "1.2".into()
+}
+fn default_lb() -> String {
+    "p2c-ewma".into()
+}
+fn default_controller_name() -> String {
+    "ferron.dev/gateway-controller".into()
+}

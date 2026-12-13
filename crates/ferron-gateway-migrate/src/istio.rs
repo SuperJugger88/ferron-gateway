@@ -1,9 +1,9 @@
 //! Istio VirtualService / Gateway → IR.
 
-use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
+use indexmap::IndexMap;
 
-use crate::model::{TranslationBundle, TranslatedPolicy, host_from_rule};
+use crate::model::{TranslatedPolicy, TranslationBundle, host_from_rule};
 use crate::{MigrateError, compatibility_score};
 
 pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateError> {
@@ -29,7 +29,10 @@ fn convert_virtual_service(value: &serde_yaml::Value) -> Result<TranslationBundl
 
     let mut warnings = Vec::new();
     let mut all_hosts = Vec::new();
-    let http = value["spec"]["http"].as_sequence().cloned().unwrap_or_default();
+    let http = value["spec"]["http"]
+        .as_sequence()
+        .cloned()
+        .unwrap_or_default();
 
     for hostname in &hosts_meta {
         let mut paths = Vec::new();
@@ -67,9 +70,17 @@ fn convert_virtual_service(value: &serde_yaml::Value) -> Result<TranslationBundl
                 continue;
             }
             // Primary: max weight, иначе первый.
-            let primary = destinations.iter().max_by_key(|d| d["weight"].as_u64().unwrap_or(100)).unwrap();
-            let svc = primary["destination"]["host"].as_str().unwrap_or("").to_string();
-            let port = primary["destination"]["port"]["number"].as_u64().unwrap_or(80) as u16;
+            let primary = destinations
+                .iter()
+                .max_by_key(|d| d["weight"].as_u64().unwrap_or(100))
+                .unwrap();
+            let svc = primary["destination"]["host"]
+                .as_str()
+                .unwrap_or("")
+                .to_string();
+            let port = primary["destination"]["port"]["number"]
+                .as_u64()
+                .unwrap_or(80) as u16;
 
             if destinations.len() > 1 {
                 for d in &destinations {
@@ -89,7 +100,9 @@ fn convert_virtual_service(value: &serde_yaml::Value) -> Result<TranslationBundl
 
         all_hosts.push(host_from_rule(hostname, true, paths));
         if canary_weight.is_some() {
-            warnings.push(format!("canary weights detected on {hostname} — emitted as FerronPolicy"));
+            warnings.push(format!(
+                "canary weights detected on {hostname} — emitted as FerronPolicy"
+            ));
         }
 
         let _ = (canary_weight, canary_service);
@@ -136,13 +149,27 @@ fn convert_istio_gateway(value: &serde_yaml::Value) -> Result<TranslationBundle,
     let name = meta["name"].as_str().unwrap_or("unnamed").to_string();
     let ns = meta["namespace"].as_str().unwrap_or("default").to_string();
     let mut hosts = Vec::new();
-    let servers = value["spec"]["servers"].as_sequence().cloned().unwrap_or_default();
+    let servers = value["spec"]["servers"]
+        .as_sequence()
+        .cloned()
+        .unwrap_or_default();
     for server in servers {
         let https = server["port"]["protocol"].as_str() == Some("HTTPS");
-        let port = server["port"]["number"].as_u64().unwrap_or(if https { 443 } else { 80 }) as u16;
+        let port = server["port"]["number"]
+            .as_u64()
+            .unwrap_or(if https { 443 } else { 80 }) as u16;
         for h in server["hosts"].as_sequence().into_iter().flatten() {
             let hostname = h.as_str().unwrap_or("*");
-            let mut host = host_from_rule(hostname, https, vec![("/".into(), PathType::Prefix, format!("{name}-placeholder"), port)]);
+            let mut host = host_from_rule(
+                hostname,
+                https,
+                vec![(
+                    "/".into(),
+                    PathType::Prefix,
+                    format!("{name}-placeholder"),
+                    port,
+                )],
+            );
             host.listen_port = port;
             hosts.push(host);
         }
@@ -153,7 +180,9 @@ fn convert_istio_gateway(value: &serde_yaml::Value) -> Result<TranslationBundle,
         source_namespace: ns,
         hosts,
         policies: vec![],
-        warnings: vec!["Istio Gateway translated as host listeners; bind VirtualServices next".into()],
+        warnings: vec![
+            "Istio Gateway translated as host listeners; bind VirtualServices next".into(),
+        ],
         annotations_seen: IndexMap::new(),
         compatibility_score: compatibility_score(&IndexMap::new(), &[]),
     })
@@ -192,6 +221,9 @@ spec:
         let v: serde_yaml::Value = serde_yaml::from_str(yaml).unwrap();
         let bundle = convert(&v).unwrap();
         assert_eq!(bundle.policies[0].canary_weight, Some(10));
-        assert_eq!(bundle.policies[0].canary_service.as_deref(), Some("reviews-v2"));
+        assert_eq!(
+            bundle.policies[0].canary_service.as_deref(),
+            Some("reviews-v2")
+        );
     }
 }

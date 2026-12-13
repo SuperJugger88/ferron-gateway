@@ -75,24 +75,38 @@ pub async fn reconcile(obj: Arc<Ingress>, ctx: Arc<Ctx>) -> Result<Action> {
         metadata: ObjectMeta {
             name: Some(cm_name.clone()),
             namespace: Some(ns.clone()),
-            labels: Some([
-                ("app.kubernetes.io/managed-by".into(), "ferron-gateway".into()),
-                ("ferron.dev/ingress".into(), name.clone()),
-            ].into()),
+            labels: Some(
+                [
+                    (
+                        "app.kubernetes.io/managed-by".into(),
+                        "ferron-gateway".into(),
+                    ),
+                    ("ferron.dev/ingress".into(), name.clone()),
+                ]
+                .into(),
+            ),
             annotations: Some([("ferron.dev/config-hash".into(), hash)].into()),
             ..Default::default()
         },
         data: Some([("ferron.conf".into(), conf)].into()),
         ..Default::default()
     };
-    cms.patch(&cm_name, &PatchParams::apply("ferron-gateway-operator").force(), &Patch::Apply(&cm))
-        .await?;
+    cms.patch(
+        &cm_name,
+        &PatchParams::apply("ferron-gateway-operator").force(),
+        &Patch::Apply(&cm),
+    )
+    .await?;
 
     Ok(Action::requeue(Duration::from_secs(300)))
 }
 
 fn claimed(ing: &Ingress) -> bool {
-    if let Some(class) = ing.spec.as_ref().and_then(|s| s.ingress_class_name.as_deref()) {
+    if let Some(class) = ing
+        .spec
+        .as_ref()
+        .and_then(|s| s.ingress_class_name.as_deref())
+    {
         return class == "ferron" || class == CONTROLLER;
     }
     ing.metadata
@@ -104,7 +118,10 @@ fn claimed(ing: &Ingress) -> bool {
 }
 
 fn build_hosts(ing: &Ingress, _ctx: &Ctx) -> Result<Vec<HostBlock>> {
-    let spec = ing.spec.as_ref().ok_or_else(|| Error::Message("missing spec".into()))?;
+    let spec = ing
+        .spec
+        .as_ref()
+        .ok_or_else(|| Error::Message("missing spec".into()))?;
     let tls_hosts: Vec<&str> = spec
         .tls
         .as_ref()
@@ -128,12 +145,13 @@ fn build_hosts(ing: &Ingress, _ctx: &Ctx) -> Result<Vec<HostBlock>> {
                 let backend = p.backend.service.as_ref().ok_or_else(|| {
                     Error::Message(format!("ingress path {path} missing service backend"))
                 })?;
-                let port = backend
-                    .port
-                    .as_ref()
-                    .and_then(|p| p.number)
-                    .unwrap_or(80);
-                let target = format!("http://{}.{}.svc:{}", backend.name, ing.namespace().unwrap_or_else(|| "default".into()), port);
+                let port = backend.port.as_ref().and_then(|p| p.number).unwrap_or(80);
+                let target = format!(
+                    "http://{}.{}.svc:{}",
+                    backend.name,
+                    ing.namespace().unwrap_or_else(|| "default".into()),
+                    port
+                );
 
                 locations.push(LocationBlock {
                     path,

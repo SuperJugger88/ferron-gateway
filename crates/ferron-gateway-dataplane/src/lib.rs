@@ -1,7 +1,7 @@
 //! Модель dataplane и рендер Ferron 3.
 
-mod render;
 mod model;
+mod render;
 
 pub use model::*;
-pub use render::{RenderError, render_ferron_conf, config_hash};
+pub use render::{RenderError, config_hash, render_ferron_conf};

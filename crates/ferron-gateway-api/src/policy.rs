@@ -15,7 +15,7 @@ use crate::status::FerronStatus;
     plural = "ferronpolicies",
     shortname = "fpol",
     namespaced,
-    status = "FerronStatus",
+    status = "FerronStatus"
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronPolicySpec {
@@ -156,6 +156,12 @@ pub struct RewritePolicy {
     pub redirect: Option<String>,
 }
 
-fn default_key() -> String { "ip".into() }
-fn default_true() -> bool { true }
-fn default_ban() -> u32 { 600 }
+fn default_key() -> String {
+    "ip".into()
+}
+fn default_true() -> bool {
+    true
+}
+fn default_ban() -> u32 {
+    600
+}

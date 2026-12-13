@@ -26,7 +26,12 @@ impl FerronStatus {
         Self {
             observed_generation: Some(generation),
             phase: Some("Ready".into()),
-            conditions: vec![condition("Ready", "True", "Reconciled", "resource is ready")],
+            conditions: vec![condition(
+                "Ready",
+                "True",
+                "Reconciled",
+                "resource is ready",
+            )],
             config_hash: Some(config_hash.into()),
             message: None,
         }

@@ -16,7 +16,10 @@ impl Ctx {
     pub fn new(client: Client) -> Arc<Self> {
         let id = Uuid::new_v4().simple().to_string() + &Uuid::new_v4().simple().to_string();
         let reconcile_trace_id = Arc::new(id[..32].to_string());
-        Arc::new(Self { client, reconcile_trace_id })
+        Arc::new(Self {
+            client,
+            reconcile_trace_id,
+        })
     }
 
     /// Стабильный 16-hex id от ключа ресурса — чтобы hash конфига не плясал между reconcile.
