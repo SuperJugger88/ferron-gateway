@@ -1,9 +1,9 @@
 //! Traefik IngressRoute → IR.
 
-use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
+use indexmap::IndexMap;
 
-use crate::model::{TranslationBundle, TranslatedPolicy, host_from_rule};
+use crate::model::{TranslatedPolicy, TranslationBundle, host_from_rule};
 use crate::{MigrateError, compatibility_score};
 
 pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateError> {
@@ -20,12 +20,18 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
         }
     }
 
-    let entry_points = value["spec"]["entryPoints"].as_sequence().cloned().unwrap_or_default();
+    let entry_points = value["spec"]["entryPoints"]
+        .as_sequence()
+        .cloned()
+        .unwrap_or_default();
     let https = entry_points.iter().any(|e| e.as_str() == Some("websecure"));
 
     let mut paths = Vec::new();
     let mut hostname = String::new();
-    let routes = value["spec"]["routes"].as_sequence().cloned().unwrap_or_default();
+    let routes = value["spec"]["routes"]
+        .as_sequence()
+        .cloned()
+        .unwrap_or_default();
     for route in routes {
         let match_expr = route["match"].as_str().unwrap_or("");
         let (host, path) = parse_traefik_match(match_expr);
@@ -47,8 +53,15 @@ pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateEr
         warnings.push("tls block present — marking host as https".into());
     }
 
-    let hosts = vec![host_from_rule(&hostname, https || value["spec"].get("tls").is_some(), paths)];
-    let score = compatibility_score(&annotations, &["traefik.ingress.kubernetes.io/", "traefik.io/"]);
+    let hosts = vec![host_from_rule(
+        &hostname,
+        https || value["spec"].get("tls").is_some(),
+        paths,
+    )];
+    let score = compatibility_score(
+        &annotations,
+        &["traefik.ingress.kubernetes.io/", "traefik.io/"],
+    );
 
     Ok(TranslationBundle {
         source_kind: value["kind"].as_str().unwrap_or("IngressRoute").into(),

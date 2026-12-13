@@ -9,7 +9,10 @@ use kube::{Api, ResourceExt};
 use tracing::{info, warn};
 
 use ferron_gateway_api::{FerronGatewayConfig, FerronStatus};
-use ferron_gateway_dataplane::{ControlPlaneBlock, FerronConfig, GlobalBlock, GlobalTls, ObservabilityBlock, render_ferron_conf, config_hash};
+use ferron_gateway_dataplane::{
+    ControlPlaneBlock, FerronConfig, GlobalBlock, GlobalTls, ObservabilityBlock, config_hash,
+    render_ferron_conf,
+};
 use indexmap::IndexMap;
 
 use crate::context::Ctx;
@@ -28,7 +31,8 @@ pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<A
                 metadata: meta,
                 span_links: vec![ferron_gateway_dataplane::SpanLink {
                     // Стабильные id от имени ресурса — иначе hash конфига меняется каждый reconcile.
-                    trace_id: Ctx::span_id_for(&format!("trace/ferrongatewayconfig/{name}")).repeat(2),
+                    trace_id: Ctx::span_id_for(&format!("trace/ferrongatewayconfig/{name}"))
+                        .repeat(2),
                     span_id: Ctx::span_id_for(&format!("ferrongatewayconfig/{name}")),
                     sampled: true,
                     attributes: IndexMap::from([
@@ -65,10 +69,13 @@ pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<A
         metadata: ObjectMeta {
             name: Some(format!("ferron-gateway-{name}")),
             namespace: Some("ferron-system".into()),
-            labels: Some([
-                ("app.kubernetes.io/name".into(), "ferron-gateway".into()),
-                ("ferron.dev/gateway-config".into(), name.clone()),
-            ].into()),
+            labels: Some(
+                [
+                    ("app.kubernetes.io/name".into(), "ferron-gateway".into()),
+                    ("ferron.dev/gateway-config".into(), name.clone()),
+                ]
+                .into(),
+            ),
             ..Default::default()
         },
         data: Some([("ferron.conf".into(), conf.clone())].into()),
@@ -95,10 +102,11 @@ pub async fn reconcile(obj: Arc<FerronGatewayConfig>, ctx: Arc<Ctx>) -> Result<A
     }
 
     let generation = obj.metadata.generation.unwrap_or(0);
-    let already_ready = obj
-        .status
-        .as_ref()
-        .is_some_and(|s| s.phase.as_deref() == Some("Ready") && s.config_hash.as_deref() == Some(hash.as_str()) && s.observed_generation == Some(generation));
+    let already_ready = obj.status.as_ref().is_some_and(|s| {
+        s.phase.as_deref() == Some("Ready")
+            && s.config_hash.as_deref() == Some(hash.as_str())
+            && s.observed_generation == Some(generation)
+    });
     if should_write || !already_ready {
         info!(%name, %hash, should_write, "FerronGatewayConfig synced");
     }

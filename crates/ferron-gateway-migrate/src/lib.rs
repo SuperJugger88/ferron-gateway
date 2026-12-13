@@ -1,10 +1,10 @@
 //! Конвертеры чужих контроллеров → Ferron Gateway.
 
+mod cilium;
+mod istio;
+mod model;
 mod nginx;
 mod traefik;
-mod istio;
-mod cilium;
-mod model;
 
 pub use model::*;
 
@@ -24,7 +24,10 @@ pub enum MigrateError {
 }
 
 /// YAML чужого контроллера → IR Ferron Gateway.
-pub fn convert_document(source: MigrationSource, yaml: &str) -> Result<TranslationBundle, MigrateError> {
+pub fn convert_document(
+    source: MigrationSource,
+    yaml: &str,
+) -> Result<TranslationBundle, MigrateError> {
     let value: serde_yaml::Value = serde_yaml::from_str(yaml)?;
     let kind = value
         .get("kind")
@@ -69,14 +72,19 @@ fn detect_source(api: &str, kind: &str, requested: MigrationSource) -> Migration
 }
 
 /// Грубая оценка совместимости аннотаций.
-pub fn compatibility_score(annotations: &indexmap::IndexMap<String, String>, known_prefixes: &[&str]) -> u8 {
+pub fn compatibility_score(
+    annotations: &indexmap::IndexMap<String, String>,
+    known_prefixes: &[&str],
+) -> u8 {
     if annotations.is_empty() {
         return 100;
     }
     let mut known = 0u32;
     let total = annotations.len() as u32;
     for key in annotations.keys() {
-        if known_prefixes.iter().any(|p| key.starts_with(p)) && translate_annotation_key(key).is_some() {
+        if known_prefixes.iter().any(|p| key.starts_with(p))
+            && translate_annotation_key(key).is_some()
+        {
             known += 1;
         } else if known_prefixes.iter().any(|p| key.starts_with(p)) {
             // Префикс знакомый, маппера ещё нет.
@@ -97,7 +105,9 @@ pub fn translate_annotation_key(key: &str) -> Option<TranslatedAnnotation> {
         "enable-cors" | "cors-allow-origin" => Some(TranslatedAnnotation::Cors),
         "canary" | "canary-weight" => Some(TranslatedAnnotation::Canary),
         "proxy-body-size" | "buffering" => Some(TranslatedAnnotation::Buffer),
-        "configuration-snippet" | "server-snippet" => Some(TranslatedAnnotation::UnsupportedSnippet),
+        "configuration-snippet" | "server-snippet" => {
+            Some(TranslatedAnnotation::UnsupportedSnippet)
+        }
         _ => None,
     }
 }
@@ -117,19 +127,28 @@ pub enum TranslatedAnnotation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use indexmap::IndexMap;
     use ferron_gateway_api::MigrationSource;
+    use indexmap::IndexMap;
 
     #[test]
     fn compatibility_score_empty_is_100() {
         let a = IndexMap::new();
-        assert_eq!(compatibility_score(&a, &["nginx.ingress.kubernetes.io/"]), 100);
+        assert_eq!(
+            compatibility_score(&a, &["nginx.ingress.kubernetes.io/"]),
+            100
+        );
     }
 
     #[test]
     fn translate_known_annotations() {
-        assert_eq!(translate_annotation_key("nginx.ingress.kubernetes.io/limit-rps"), Some(TranslatedAnnotation::RateLimit));
-        assert_eq!(translate_annotation_key("nginx.ingress.kubernetes.io/configuration-snippet"), Some(TranslatedAnnotation::UnsupportedSnippet));
+        assert_eq!(
+            translate_annotation_key("nginx.ingress.kubernetes.io/limit-rps"),
+            Some(TranslatedAnnotation::RateLimit)
+        );
+        assert_eq!(
+            translate_annotation_key("nginx.ingress.kubernetes.io/configuration-snippet"),
+            Some(TranslatedAnnotation::UnsupportedSnippet)
+        );
         assert_eq!(translate_annotation_key("unrelated.io/foo"), None);
     }
 

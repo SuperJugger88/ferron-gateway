@@ -62,7 +62,11 @@ pub fn host_from_rule(
         })
         .collect();
     HostBlock {
-        hostname: if hostname.is_empty() { "_".into() } else { hostname.into() },
+        hostname: if hostname.is_empty() {
+            "_".into()
+        } else {
+            hostname.into()
+        },
         listen_port: if https { 443 } else { 80 },
         https,
         control_plane: None,

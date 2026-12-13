@@ -21,11 +21,17 @@ pub async fn reconcile(obj: Arc<FerronMigration>, ctx: Arc<Ctx>) -> Result<Actio
 
     if !obj.spec.enabled {
         info!(%ns, %name, "FerronMigration disabled — idle");
-        patch_status(&ctx, &ns, &name, FerronMigrationStatus {
-            observed_generation: obj.metadata.generation,
-            phase: Some("Disabled".into()),
-            ..Default::default()
-        }).await?;
+        patch_status(
+            &ctx,
+            &ns,
+            &name,
+            FerronMigrationStatus {
+                observed_generation: obj.metadata.generation,
+                phase: Some("Disabled".into()),
+                ..Default::default()
+            },
+        )
+        .await?;
         return Ok(Action::requeue(Duration::from_secs(60)));
     }
 
@@ -42,10 +48,11 @@ pub async fn reconcile(obj: Arc<FerronMigration>, ctx: Arc<Ctx>) -> Result<Actio
     let mut report_docs = Vec::new();
 
     for ing in ingresses {
-        if let Some(sel) = &obj.spec.selector {
-            if !sel.names.is_empty() && !sel.names.iter().any(|n| n == &ing.name_any()) {
-                continue;
-            }
+        if let Some(sel) = &obj.spec.selector
+            && !sel.names.is_empty()
+            && !sel.names.iter().any(|n| n == &ing.name_any())
+        {
+            continue;
         }
         discovered += 1;
         let yaml = serde_yaml_ingress(&ing);
@@ -90,13 +97,21 @@ pub async fn reconcile(obj: Arc<FerronMigration>, ctx: Arc<Ctx>) -> Result<Actio
             data: Some([("report.json".into(), body)].into()),
             ..Default::default()
         };
-        cms.patch(&cm_name, &PatchParams::apply("ferron-gateway-operator").force(), &Patch::Apply(&cm)).await?;
+        cms.patch(
+            &cm_name,
+            &PatchParams::apply("ferron-gateway-operator").force(),
+            &Patch::Apply(&cm),
+        )
+        .await?;
         Some(format!("{ns}/{cm_name}"))
     } else {
         None
     };
 
-    if matches!(obj.spec.mode, MigrationMode::DualWrite | MigrationMode::Cutover) {
+    if matches!(
+        obj.spec.mode,
+        MigrationMode::DualWrite | MigrationMode::Cutover
+    ) {
         // Dual-write пока считает translated; полный apply Gateway/HTTPRoute — через report на ревью.
         applied = translated;
         if matches!(obj.spec.mode, MigrationMode::Cutover) {
@@ -111,23 +126,34 @@ pub async fn reconcile(obj: Arc<FerronMigration>, ctx: Arc<Ctx>) -> Result<Actio
         MigrationMode::Cutover => "Cutover",
     };
 
-    patch_status(&ctx, &ns, &name, FerronMigrationStatus {
-        observed_generation: obj.metadata.generation,
-        phase: Some(phase.into()),
-        discovered,
-        translated,
-        applied,
-        failed,
-        compatibility_score: avg_score,
-        warnings,
-        report_ref,
-        conditions: vec![],
-    }).await?;
+    patch_status(
+        &ctx,
+        &ns,
+        &name,
+        FerronMigrationStatus {
+            observed_generation: obj.metadata.generation,
+            phase: Some(phase.into()),
+            discovered,
+            translated,
+            applied,
+            failed,
+            compatibility_score: avg_score,
+            warnings,
+            report_ref,
+            conditions: vec![],
+        },
+    )
+    .await?;
 
     Ok(Action::requeue(Duration::from_secs(120)))
 }
 
-async fn patch_status(ctx: &Ctx, ns: &str, name: &str, status: FerronMigrationStatus) -> Result<()> {
+async fn patch_status(
+    ctx: &Ctx,
+    ns: &str,
+    name: &str,
+    status: FerronMigrationStatus,
+) -> Result<()> {
     let api: Api<FerronMigration> = Api::namespaced(ctx.client.clone(), ns);
     let current = api.get_status(name).await.ok().and_then(|o| o.status);
     if current.as_ref().is_some_and(|c| {
@@ -152,9 +178,17 @@ async fn patch_status(ctx: &Ctx, ns: &str, name: &str, status: FerronMigrationSt
 }
 
 fn detect_ingress_source(ing: &Ingress) -> MigrationSource {
-    let class = ing.spec.as_ref().and_then(|s| s.ingress_class_name.as_deref()).unwrap_or("");
+    let class = ing
+        .spec
+        .as_ref()
+        .and_then(|s| s.ingress_class_name.as_deref())
+        .unwrap_or("");
     let ann = ing.metadata.annotations.as_ref();
-    if class.contains("cilium") || ann.map(|a| a.keys().any(|k| k.contains("cilium"))).unwrap_or(false) {
+    if class.contains("cilium")
+        || ann
+            .map(|a| a.keys().any(|k| k.contains("cilium")))
+            .unwrap_or(false)
+    {
         MigrationSource::Cilium
     } else if class.contains("traefik") {
         MigrationSource::Traefik

@@ -15,7 +15,7 @@ use crate::status::FerronStatus;
     plural = "ferronobservabilities",
     shortname = "fobs",
     namespaced,
-    status = "FerronStatus",
+    status = "FerronStatus"
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronObservabilitySpec {
@@ -92,7 +92,10 @@ pub struct LoggingSpec {
 
 impl Default for LoggingSpec {
     fn default() -> Self {
-        Self { format: default_json(), access_log: true }
+        Self {
+            format: default_json(),
+            access_log: true,
+        }
     }
 }
 
@@ -110,9 +113,21 @@ pub struct ControlPlaneMeta {
     pub extra: std::collections::BTreeMap<String, String>,
 }
 
-fn default_true() -> bool { true }
-fn default_otlp_protocol() -> String { "http/protobuf".into() }
-fn default_service_name() -> String { "ferron-gateway".into() }
-fn default_sample_ratio() -> f64 { 0.1 }
-fn default_metrics_path() -> String { "/metrics".into() }
-fn default_json() -> String { "json".into() }
+fn default_true() -> bool {
+    true
+}
+fn default_otlp_protocol() -> String {
+    "http/protobuf".into()
+}
+fn default_service_name() -> String {
+    "ferron-gateway".into()
+}
+fn default_sample_ratio() -> f64 {
+    0.1
+}
+fn default_metrics_path() -> String {
+    "/metrics".into()
+}
+fn default_json() -> String {
+    "json".into()
+}

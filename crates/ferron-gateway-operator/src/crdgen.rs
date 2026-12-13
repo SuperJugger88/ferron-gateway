@@ -1,9 +1,7 @@
 //! Печать CRD YAML.
 
+use ferron_gateway_api::{FerronGatewayConfig, FerronMigration, FerronObservability, FerronPolicy};
 use kube::CustomResourceExt;
-use ferron_gateway_api::{
-    FerronGatewayConfig, FerronMigration, FerronObservability, FerronPolicy,
-};
 
 fn main() {
     let crds = [

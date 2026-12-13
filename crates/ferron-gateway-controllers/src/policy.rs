@@ -22,10 +22,9 @@ pub async fn reconcile(obj: Arc<FerronPolicy>, ctx: Arc<Ctx>) -> Result<Action> 
     }
 
     let generation = obj.metadata.generation.unwrap_or(0);
-    let already_ready = obj
-        .status
-        .as_ref()
-        .is_some_and(|s| s.phase.as_deref() == Some("Ready") && s.observed_generation == Some(generation));
+    let already_ready = obj.status.as_ref().is_some_and(|s| {
+        s.phase.as_deref() == Some("Ready") && s.observed_generation == Some(generation)
+    });
     if !already_ready {
         let api: Api<FerronPolicy> = Api::namespaced(ctx.client.clone(), &ns);
         let status = FerronStatus::ready(generation, "policy-attached");

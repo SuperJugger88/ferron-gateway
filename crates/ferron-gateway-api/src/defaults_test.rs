@@ -3,10 +3,10 @@
 use kube::CustomResourceExt;
 
 use crate::{
-    AbusePolicy, ApiClaims, DataplaneMode, DataplaneSpec, FerronGatewayConfig, FerronGatewayConfigSpec,
-    FerronMigration, FerronMigrationSpec, FerronObservability,
-    FerronPolicy, FerronPolicySpec, MigrationMode, MigrationSource, PolicyTargetRef, RateLimit,
-    FerronStatus, SecurityHeaders, TlsDefaults, TracingSpec, UpstreamDefaults,
+    AbusePolicy, ApiClaims, DataplaneMode, DataplaneSpec, FerronGatewayConfig,
+    FerronGatewayConfigSpec, FerronMigration, FerronMigrationSpec, FerronObservability,
+    FerronPolicy, FerronPolicySpec, FerronStatus, MigrationMode, MigrationSource, PolicyTargetRef,
+    RateLimit, SecurityHeaders, TlsDefaults, TracingSpec, UpstreamDefaults,
 };
 
 #[test]
@@ -46,7 +46,8 @@ fn observability_sampling_default_is_frugal() {
 fn migration_defaults_are_safe() {
     let spec: FerronMigrationSpec = serde_json::from_value(serde_json::json!({
         "source": "nginx-ingress"
-    })).unwrap();
+    }))
+    .unwrap();
     assert!(!spec.enabled);
     assert_eq!(spec.mode, MigrationMode::Observe);
     assert!(spec.preserve_source);
@@ -70,7 +71,8 @@ fn abuse_policy_opt_in_defaults() {
 
 #[test]
 fn rate_limit_default_key_is_ip() {
-    let r: RateLimit = serde_json::from_value(serde_json::json!({"requestsPerSecond": 10})).unwrap();
+    let r: RateLimit =
+        serde_json::from_value(serde_json::json!({"requestsPerSecond": 10})).unwrap();
     assert_eq!(r.key, "ip");
 }
 
@@ -96,7 +98,11 @@ fn policy_roundtrip() {
             namespace: None,
             section_name: None,
         },
-        rate_limit: Some(RateLimit { requests_per_second: 50, burst: Some(20), key: "ip".into() }),
+        rate_limit: Some(RateLimit {
+            requests_per_second: 50,
+            burst: Some(20),
+            key: "ip".into(),
+        }),
         auth: None,
         cors: None,
         canary: None,
@@ -128,7 +134,6 @@ fn migration_source_serde() {
     let s: MigrationSource = serde_json::from_value(serde_json::json!("cilium")).unwrap();
     assert_eq!(s, MigrationSource::Cilium);
 }
-
 
 #[test]
 fn status_ready_and_degraded() {

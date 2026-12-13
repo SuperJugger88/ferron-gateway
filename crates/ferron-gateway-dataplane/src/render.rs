@@ -1,7 +1,7 @@
 //! Рендер текста ferron.conf из IR.
 
-use std::fmt::Write as _;
 use std::collections::hash_map::DefaultHasher;
+use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 
 use thiserror::Error;
@@ -54,7 +54,11 @@ fn indent(level: usize) -> String {
     "    ".repeat(level)
 }
 
-fn render_control_plane(out: &mut String, cp: &ControlPlaneBlock, level: usize) -> Result<(), RenderError> {
+fn render_control_plane(
+    out: &mut String,
+    cp: &ControlPlaneBlock,
+    level: usize,
+) -> Result<(), RenderError> {
     if cp.metadata.is_empty() && cp.span_links.is_empty() {
         return Ok(());
     }
@@ -87,7 +91,11 @@ fn render_control_plane(out: &mut String, cp: &ControlPlaneBlock, level: usize) 
     Ok(())
 }
 
-fn render_observability(out: &mut String, obs: &ObservabilityBlock, level: usize) -> Result<(), RenderError> {
+fn render_observability(
+    out: &mut String,
+    obs: &ObservabilityBlock,
+    level: usize,
+) -> Result<(), RenderError> {
     let ind = indent(level);
     writeln!(out, "{ind}observability {{")?;
     writeln!(out, "{ind}    provider otlp")?;
@@ -128,12 +136,7 @@ fn render_host(out: &mut String, host: &HostBlock) -> Result<(), RenderError> {
     if host.locations.is_empty() && host.default_proxy.is_none() {
         return Err(RenderError::EmptyHost(host.hostname.clone()));
     }
-    let scheme_port = if host.https {
-        format!("{}:{}", host.hostname, host.listen_port)
-    } else {
-        format!("{}:{}", host.hostname, host.listen_port)
-    };
-    writeln!(out, "{scheme_port} {{")?;
+    writeln!(out, "{}:{} {{", host.hostname, host.listen_port)?;
     if let Some(cp) = &host.control_plane {
         render_control_plane(out, cp, 1)?;
     }
@@ -158,16 +161,23 @@ fn render_location(out: &mut String, loc: &LocationBlock) -> Result<(), RenderEr
         writeln!(out, "        redirect {redir}")?;
     }
     if let Some(strip) = &loc.rewrite_strip_prefix {
-        writeln!(out, "        # strip_prefix {strip} handled by Ferron location prefix semantics")?;
+        writeln!(
+            out,
+            "        # strip_prefix {strip} handled by Ferron location prefix semantics"
+        )?;
     }
     if let Some(rl) = &loc.rate_limit {
         let burst = rl.burst.map(|b| format!(" burst {b}")).unwrap_or_default();
-        writeln!(out, "        rate_limit {}/s{} key {}", rl.rps, burst, rl.key)?;
+        writeln!(
+            out,
+            "        rate_limit {}/s{} key {}",
+            rl.rps, burst, rl.key
+        )?;
     }
-    if let Some(abuse) = &loc.abuse {
-        if abuse.enabled {
-            writeln!(out, "        abuse_ban {}", abuse.ban_seconds)?;
-        }
+    if let Some(abuse) = &loc.abuse
+        && abuse.enabled
+    {
+        writeln!(out, "        abuse_ban {}", abuse.ban_seconds)?;
     }
     if loc.security_headers {
         writeln!(out, "        security_headers")?;
@@ -229,8 +239,8 @@ fn render_upstream(out: &mut String, up: &Upstream, level: usize) -> Result<(), 
 
 #[cfg(test)]
 mod tests {
-    use indexmap::IndexMap;
     use super::*;
+    use indexmap::IndexMap;
 
     #[test]
     fn renders_control_plane_and_proxy() {
@@ -283,8 +293,15 @@ mod tests {
                         retry_budgets: true,
                     }),
                     canary: None,
-                    rate_limit: Some(RateLimitCfg { rps: 100, burst: Some(50), key: "ip".into() }),
-                    abuse: Some(AbuseCfg { enabled: true, ban_seconds: 600 }),
+                    rate_limit: Some(RateLimitCfg {
+                        rps: 100,
+                        burst: Some(50),
+                        key: "ip".into(),
+                    }),
+                    abuse: Some(AbuseCfg {
+                        enabled: true,
+                        ban_seconds: 600,
+                    }),
                     security_headers: true,
                     rewrite_strip_prefix: None,
                     redirect: None,
@@ -356,7 +373,10 @@ mod tests {
                     security_headers: false,
                     rewrite_strip_prefix: Some("/api".into()),
                     redirect: None,
-                    auth: Some(AuthCfg { mode: "forward".into(), forward_url: Some("http://auth:8080".into()) }),
+                    auth: Some(AuthCfg {
+                        mode: "forward".into(),
+                        forward_url: Some("http://auth:8080".into()),
+                    }),
                     timeout_secs: Some(15),
                 }],
                 default_proxy: None,
@@ -406,7 +426,10 @@ mod tests {
                         security_headers: false,
                         rewrite_strip_prefix: None,
                         redirect: None,
-                        auth: Some(AuthCfg { mode: "mtls".into(), forward_url: None }),
+                        auth: Some(AuthCfg {
+                            mode: "mtls".into(),
+                            forward_url: None,
+                        }),
                         timeout_secs: None,
                     },
                     LocationBlock {
@@ -419,7 +442,10 @@ mod tests {
                         security_headers: false,
                         rewrite_strip_prefix: None,
                         redirect: Some("https://example.com".into()),
-                        auth: Some(AuthCfg { mode: "basic".into(), forward_url: None }),
+                        auth: Some(AuthCfg {
+                            mode: "basic".into(),
+                            forward_url: None,
+                        }),
                         timeout_secs: None,
                     },
                 ],

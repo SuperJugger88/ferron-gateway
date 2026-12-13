@@ -1,9 +1,9 @@
 //! Cilium Ingress / CEC → IR.
 
-use indexmap::IndexMap;
 use ferron_gateway_dataplane::PathType;
+use indexmap::IndexMap;
 
-use crate::model::{TranslationBundle, TranslatedPolicy, host_from_rule};
+use crate::model::{TranslatedPolicy, TranslationBundle, host_from_rule};
 use crate::{MigrateError, compatibility_score};
 
 pub fn convert(value: &serde_yaml::Value) -> Result<TranslationBundle, MigrateError> {
@@ -37,7 +37,9 @@ fn convert_cilium_ingress(value: &serde_yaml::Value) -> Result<TranslationBundle
         for p in rule["http"]["paths"].as_sequence().into_iter().flatten() {
             let path = p["path"].as_str().unwrap_or("/");
             let svc = p["backend"]["service"]["name"].as_str().unwrap_or("");
-            let port = p["backend"]["service"]["port"]["number"].as_u64().unwrap_or(80) as u16;
+            let port = p["backend"]["service"]["port"]["number"]
+                .as_u64()
+                .unwrap_or(80) as u16;
             if !svc.is_empty() {
                 paths.push((path.to_string(), PathType::Prefix, svc.to_string(), port));
             }
@@ -46,7 +48,10 @@ fn convert_cilium_ingress(value: &serde_yaml::Value) -> Result<TranslationBundle
     }
 
     let mut warnings = Vec::new();
-    if annotations.keys().any(|k| k.contains("lb-mode") || k.contains("websocket")) {
+    if annotations
+        .keys()
+        .any(|k| k.contains("lb-mode") || k.contains("websocket"))
+    {
         warnings.push("Cilium LB / websocket annotations mapped to Ferron defaults".into());
     }
 

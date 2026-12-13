@@ -4,7 +4,6 @@ use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-
 /// Конвертация чужих Ingress/Gateway/VirtualService в ресурсы Ferron Gateway.
 ///
 /// Включается через `spec.enabled` (observe → translate → dual-write → cutover).
@@ -16,7 +15,7 @@ use serde::{Deserialize, Serialize};
     plural = "ferronmigrations",
     shortname = "fmig",
     namespaced,
-    status = "FerronMigrationStatus",
+    status = "FerronMigrationStatus"
 )]
 #[serde(rename_all = "camelCase")]
 pub struct FerronMigrationSpec {
@@ -120,5 +119,9 @@ pub struct FerronMigrationStatus {
     pub conditions: Vec<k8s_openapi::apimachinery::pkg::apis::meta::v1::Condition>,
 }
 
-fn default_gateway_class() -> String { "ferron".into() }
-fn default_true() -> bool { true }
+fn default_gateway_class() -> String {
+    "ferron".into()
+}
+fn default_true() -> bool {
+    true
+}
