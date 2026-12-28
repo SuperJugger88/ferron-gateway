@@ -75,9 +75,9 @@ Modes: `observe` → `translate` → `dual-write` → `cutover` (`spec.enabled` 
 
 ```bash
 mise install   # optional: pin local tool versions
-just check    # fmt + clippy + test
-just ci       # full local gate
-just image    # docker build --load
+mise run check    # fmt + clippy + test
+mise run ci       # full local gate
+mise run image    # docker build --load
 ```
 
 CI: `ci.yml` (quality/security) · `build.yml` (image, no push) · `publish.yml` (tag → GHCR + Syft SBOM + cosign).
